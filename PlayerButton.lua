@@ -661,7 +661,7 @@ function BattleGroundEnemies:CreatePlayerButton(mainframe, num)
 
     Mixin(moduleConfigOnButton, globalModuleConfig, playerSizeModuleConfig)
 
-    if moduleConfigOnButton.Enabled and BattleGroundEnemies:IsModuleEnabledOnThisExpansion(moduleName) then
+    if moduleConfigOnButton.Enabled and BattleGroundEnemies:IsModuleEnabledOnThisExpansion(moduleName, self.PlayerType) then
       moduleFrameOnButton.Enabled = true
     else
       moduleFrameOnButton.Enabled = false
@@ -1061,7 +1061,7 @@ function BattleGroundEnemies:CreatePlayerButton(mainframe, num)
     self:SetWidth(conf.BarWidth)
     -- Reserve the profile's spec-name space even while a friendly arena spec loads.
     local specNameExtra = BattleGroundEnemies.GetSpecNameReservedHeight
-        and BattleGroundEnemies:GetSpecNameReservedHeight(conf)
+        and BattleGroundEnemies:GetSpecNameReservedHeight(conf, self.PlayerType)
       or 0
     self:SetHeight(conf.BarHeight + specNameExtra)
 

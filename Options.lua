@@ -802,7 +802,7 @@ function BattleGroundEnemies:AddModulesSettings(location, playerCountConfigDefau
           return Data.SetOption(locationn, option, ...)
         end,
         disabled = function()
-          return disabledInBracket or not BattleGroundEnemies:IsModuleEnabledOnThisExpansion(moduleName)
+          return disabledInBracket or not BattleGroundEnemies:IsModuleEnabledOnThisExpansion(moduleName, playerType)
         end,
         childGroups = "tab",
         args = {

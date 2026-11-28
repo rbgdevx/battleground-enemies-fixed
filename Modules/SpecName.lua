@@ -10,6 +10,10 @@ local UpdateArenaOpponentSpecDisplay = UnitFrameUtil and UnitFrameUtil.UpdateAre
 local GetArenaOpponentIndex = BattleGroundEnemies.GetArenaOpponentIndex
 local IsRetail = WOW_PROJECT_ID == WOW_PROJECT_MAINLINE
 local isMopClassic = WOW_PROJECT_ID == WOW_PROJECT_MISTS_CLASSIC
+local LibSpec = (IsForever or isMopClassic) and LibStub("LibSpecialization", true)
+local GetGroupDisplayInfoByTreeID = IsForever and C_Traits.GetGroupDisplayInfoByTreeID
+local IsInInstance = IsInInstance
+local CanonicalName = BattleGroundEnemies.CanonicalName
 local GetArenaOpponentSpec = GetArenaOpponentSpec
 local GetSpecializationInfoByID = GetSpecializationInfoByID
 local GetSpecialization = isMopClassic and C_SpecializationInfo.GetSpecialization
@@ -87,13 +91,61 @@ local specName = BattleGroundEnemies:NewButtonModule({
   localizedModuleName = L.SpecName,
   defaultSettings = defaultSettings,
   options = options,
-  enabledInThisExpansion = not IsForever,
+  enabledInThisExpansion = not IsForever or not not LibSpec,
+  alliesOnly = IsForever,
   attachSettingsToButton = false,
   events = { "ArenaOpponentShown", "ArenaOpponentHidden" },
   flags = {
     SetZeroWidthWhenDisabled = true,
   },
 })
+
+local battlegroundSpecs = LibSpec and {}
+local getBattlegroundSpecName = GetSpecializationNameForSpecID
+
+if LibSpec and IsForever then
+  -- One class tree per class. Get the localized branch names from the client.
+  local classTreeIDs = { 1082, 1089, 1091, 1100, 1111, 1112, 1114, 1116, 1117 }
+  local talentGroupNames
+  getBattlegroundSpecName = function(groupID)
+    if not talentGroupNames then
+      talentGroupNames = {}
+      for _, treeID in ipairs(classTreeIDs) do
+        for _, group in ipairs(GetGroupDisplayInfoByTreeID(treeID)) do
+          talentGroupNames[group.groupID] = group.displayName
+        end
+      end
+    end
+    return talentGroupNames[groupID]
+  end
+end
+
+local function receiveBattlegroundSpec(specID, _, _, playerName)
+  local _, instanceType = IsInInstance()
+  if instanceType ~= "pvp" then
+    return
+  end
+
+  local spec = getBattlegroundSpecName(specID)
+  local name = CanonicalName(BattleGroundEnemies, playerName)
+  if not spec or spec == battlegroundSpecs[name] then
+    return
+  end
+  battlegroundSpecs[name] = spec
+
+  local playerButton = BattleGroundEnemies.Allies.Players[name]
+  if playerButton and playerButton.SpecName.Enabled then
+    playerButton.SpecName:SetSpec()
+  end
+end
+
+if LibSpec then
+  LibSpec.RegisterGroup(specName, receiveBattlegroundSpec)
+
+  function specName:ClearBattlegroundSpecs()
+    wipe(battlegroundSpecs)
+  end
+end
 
 -- Friendly arena inspection results belong only to this instance and roster.
 local friendlySpecs = {}
@@ -369,7 +421,7 @@ end
 -- config, so the button layout (row spacing) and ApplyButtonSettings (button
 -- height) both call it and stay in lockstep — otherwise taller buttons overlap.
 local measureFontString
-function BattleGroundEnemies:GetSpecNameReservedHeight(playerCountConfig, playerButton)
+function BattleGroundEnemies:GetSpecNameReservedHeight(playerCountConfig, playerType, playerButton)
   if not playerCountConfig then
     return 0
   end
@@ -377,7 +429,7 @@ function BattleGroundEnemies:GetSpecNameReservedHeight(playerCountConfig, player
   if not (moduleConfig and moduleConfig.Enabled) then
     return 0
   end
-  if not self:IsModuleEnabledOnThisExpansion("SpecName") then
+  if not self:IsModuleEnabledOnThisExpansion("SpecName", playerType) then
     return 0
   end
   if playerButton and isFriendlyArenaRow(playerButton) and not playerButton.SpecName.hasSpecNameLine then
@@ -421,7 +473,7 @@ end
 -- the drop puts the midpoint back on the line: reservedHeight/4 - specOffsetY/2.
 -- Returns 0 when Spec Name is disabled, so Name is left exactly as configured.
 function BattleGroundEnemies:GetNameSpecNameYAdjust(playerCountConfig, playerButton)
-  local reserved = self:GetSpecNameReservedHeight(playerCountConfig, playerButton)
+  local reserved = self:GetSpecNameReservedHeight(playerCountConfig, playerButton.PlayerType, playerButton)
   if reserved == 0 then
     return 0
   end
@@ -441,6 +493,15 @@ function specName:AttachToPlayerButton(playerButton)
   container.SetSpec = function(self)
     if not playerButton.PlayerDetails then
       return
+    end
+
+    if LibSpec and not playerButton.PlayerIsEnemy and BattleGroundEnemies.cachedInstanceType == "pvp"
+      and not IsTestmodeActive(BattleGroundEnemies) then
+      local spec = battlegroundSpecs[playerButton.PlayerDetails.PlayerName]
+      if spec or IsForever then
+        self.fs:SetText(spec or "")
+        return
+      end
     end
 
     if setFriendlyArenaSpec(self, playerButton) then

@@ -563,10 +563,11 @@ end
 --buttonHeightSquare = a attachment that has the height of the button and the same width, when unused sets to 0.01 width
 --HeightAndWidthVariable
 
-function BattleGroundEnemies:IsModuleEnabledOnThisExpansion(moduleName)
+function BattleGroundEnemies:IsModuleEnabledOnThisExpansion(moduleName, playerType)
   local moduleFrame = self.ButtonModules[moduleName]
   if moduleFrame then
     return moduleFrame.enabledInThisExpansion
+      and (not moduleFrame.alliesOnly or playerType ~= self.consts.PlayerTypes.Enemies)
   end
   return false
 end
@@ -1259,6 +1260,10 @@ function BattleGroundEnemies:Disable()
   self.enabled = false
   self:UnregisterEvents()
   self._ccSpellCache = nil
+  local specName = self.ButtonModules.SpecName
+  if specName.ClearBattlegroundSpecs then
+    specName:ClearBattlegroundSpecs()
+  end
   RequestFrame:Hide()
   stopFakePlayersTicker()
   StopButtonUpdateTicker()
@@ -3378,7 +3383,7 @@ end
 -- talentSpec can be secret during an active match, so keep it as a pure
 -- pass-through to SpecName:SetSpec(), which renders it without evaluating it.
 function BattleGroundEnemies:UpdateFriendlyScoreboardSpecs()
-  if isMopClassic or self.AllyFaction == nil or not self.Allies:ShouldBeEnabled() then
+  if isMopClassic or IsForever or self.AllyFaction == nil or not self.Allies:ShouldBeEnabled() then
     return
   end
 

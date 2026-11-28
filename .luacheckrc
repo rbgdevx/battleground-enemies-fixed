@@ -17,7 +17,7 @@ exclude_files = {
   "libs/AceGUI-3.0", "libs/AceGUI-3.0-SharedMediaWidgets",
   "libs/CallbackHandler-1.0", "libs/LibDeflate", "libs/LibRangeCheck-3.0",
   "libs/LibSerialize", "libs/LibSharedMedia-3.0", "libs/LibSpellIconSelector",
-  "libs/LibStub", "libs/UTF8",
+  "libs/LibStub", "libs/UTF8", "libs/LibSpecialization",
 }
 
 -- WoW idioms that aren't defects, handled at config level (not by churning
@@ -56,7 +56,7 @@ read_globals = {
   "COMPACT_UNIT_FRAME_PROFILE_HEALTHTEXT_PERC", "CUSTOM_CLASS_COLORS", "C_AddOns",
   "C_CVar", "C_CreatureInfo", "C_EventUtils", "C_Intl", "C_Item", "C_LossOfControl", "C_Map", "C_MountJournal",
   "C_PetJournal", "C_PvP", "C_SpecializationInfo", "C_Spell", "C_SpellBook", "C_SpellDiminish",
-  "C_Timer", "C_UIWidgetManager", "CalculateDistanceSq", "ChatEdit_InsertLink", "ChatFontNormal",
+  "C_Timer", "C_Traits", "C_UIWidgetManager", "CalculateDistanceSq", "ChatEdit_InsertLink", "ChatFontNormal",
   "ChatFrameUtil", "CheckInteractDistance", "ClearCursor", "CloseSpecialWindows",
   "CompactArenaFrame", "CompactUnitFrame_UpdateHealPrediction", "Constants", "CopyTable", "CreateFont",
   "CreateFrame", "CreateFromMixins", "CreateIndexRangeDataProvider", "CreateObjectPool",
