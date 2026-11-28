@@ -897,7 +897,7 @@ function BattleGroundEnemies:CreatePlayerButton(mainframe, num)
 
     -- HealthBar is auto-managed: pinned to the top of the button, fills its width,
     -- and takes whatever height the power bar leaves behind (full button height when power is off).
-    local showPower = self.Power.Enabled and self.Power:ShouldShowInArena()
+    local showPower = self.Power.Enabled and self.Power:IsShown()
     local powerHeight = showPower and self.Power:GetHeight() or 0
     self.healthBar:ClearAllPoints()
     self.healthBar:SetPoint("TOPLEFT", self, "TOPLEFT")

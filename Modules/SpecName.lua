@@ -192,14 +192,11 @@ local function refreshSpecDisplay(playerButton, spec)
     playerButton.SpecClassPriority:UpdateSpecIcon()
   end
   local power = playerButton.Power
-  if isMopClassic and power.Enabled then
+  if isMopClassic and power.Enabled and power.config.OnlyShowForHealers then
     local specs = Data.Classes[playerButton.PlayerDetails.PlayerClass]
     local specData = specs and specs[spec]
     if specData then
-      power:CheckForNewPowerColor(specData.Ressource, true)
-      if power.config.OnlyShowForHealers then
-        power:ApplyRoleHeight(specData.roleID)
-      end
+      power:ApplyRoleHeight(specData.roleID)
     end
   end
 end

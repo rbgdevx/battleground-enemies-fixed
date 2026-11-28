@@ -975,9 +975,12 @@ BattleGroundEnemies.GeneralEvents = {
   "UNIT_TARGET",
   "UNIT_HEALTH",
   "UNIT_MAXHEALTH",
-  "UNIT_POWER_FREQUENT",
   "UNIT_POWER_UPDATE",
   "UNIT_MAXPOWER",
+  "UNIT_DISPLAYPOWER",
+  "UNIT_POWER_BAR_SHOW",
+  "UNIT_POWER_BAR_HIDE",
+  "UNIT_CONNECTION",
   -- PLAYER_REGEN_ENABLED and PLAYER_REGEN_DISABLED are registered permanently
   -- in PLAYER_LOGIN so they survive UnregisterEvents(). This ensures the combat
   -- lockdown queue drains even after Disable() unregisters other events.
@@ -2691,6 +2694,10 @@ end
 
 BattleGroundEnemies.UNIT_POWER_UPDATE = BattleGroundEnemies.UNIT_POWER_FREQUENT
 BattleGroundEnemies.UNIT_MAXPOWER = BattleGroundEnemies.UNIT_POWER_FREQUENT
+BattleGroundEnemies.UNIT_DISPLAYPOWER = BattleGroundEnemies.UNIT_POWER_FREQUENT
+BattleGroundEnemies.UNIT_POWER_BAR_SHOW = BattleGroundEnemies.UNIT_POWER_FREQUENT
+BattleGroundEnemies.UNIT_POWER_BAR_HIDE = BattleGroundEnemies.UNIT_POWER_FREQUENT
+BattleGroundEnemies.UNIT_CONNECTION = BattleGroundEnemies.UNIT_POWER_FREQUENT
 
 BattleGroundEnemies.PendingUpdates = {}
 function BattleGroundEnemies:QueueForUpdateAfterCombat(tbl, funcName)
