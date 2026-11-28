@@ -505,7 +505,7 @@ do
     [577] = "FURY", --Havoc
     [581] = "PAIN", --Vengeance
     --Druid
-    [102] = "LUNAR_POWER", --Balance
+    [102] = isMopClassic and "MANA" or "LUNAR_POWER", --Balance
     [103] = "ENERGY", --Feral Combat
     [104] = "RAGE", --Guardian
     [105] = "MANA", --Restoration
@@ -532,14 +532,14 @@ do
     --Priest
     [256] = "MANA", --Discipline
     [257] = "MANA", --Holy
-    [258] = "INSANITY", --Shadow
+    [258] = isMopClassic and "MANA" or "INSANITY", --Shadow
     --Rogue
     [259] = "ENERGY", --Assassination
     [260] = "ENERGY", --Outlaw
     [261] = "ENERGY", --Subtlety
     --Shaman,
-    [262] = "MAELSTROM", --Elemental
-    [263] = "MAELSTROM", --Enhancement
+    [262] = isMopClassic and "MANA" or "MAELSTROM", --Elemental
+    [263] = isMopClassic and "MANA" or "MAELSTROM", --Enhancement
     [264] = "MANA", --Restoration
     --Warlock
     [265] = "MANA", --Affliction

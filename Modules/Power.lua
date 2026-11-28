@@ -223,6 +223,15 @@ function power:AttachToPlayerButton(playerButton)
     playerButton:UpdateHealthBarLayout()
   end
 
+  function playerButton.Power:ApplyRoleHeight(roleID)
+    if roleID == "HEALER" or not self.config.OnlyShowForHealers then
+      self:SetHeight(self.config.Height or 0.01)
+    else
+      self:SetHeight(0.01)
+    end
+    playerButton:UpdateHealthBarLayout()
+  end
+
   function playerButton.Power:ApplyAllSettings()
     if not self.config then
       return
@@ -247,12 +256,7 @@ function power:AttachToPlayerButton(playerButton)
       return
     end
 
-    if roleID == "HEALER" or not self.config.OnlyShowForHealers then
-      self:SetHeight(self.config.Height or 0.01)
-    else
-      self:SetHeight(0.01)
-    end
-    playerButton:UpdateHealthBarLayout()
+    self:ApplyRoleHeight(roleID)
 
     local powerToken
 

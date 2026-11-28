@@ -184,12 +184,19 @@ local function getRowSharedSpec(details, verifiedUnit)
   return specName:GetSharedSpec(name, details.PlayerClass, gender)
 end
 
-local function refreshSpecIcons(playerButton)
+local function refreshSpecDisplay(playerButton, spec)
   if playerButton.Role.Enabled then
     playerButton.Role:ApplyAllSettings()
   end
   if playerButton.SpecClassPriority.Enabled then
     playerButton.SpecClassPriority:UpdateSpecIcon()
+  end
+  if isMopClassic and playerButton.Power.Enabled and playerButton.Power.config.OnlyShowForHealers then
+    local specs = Data.Classes[playerButton.PlayerDetails.PlayerClass]
+    local specData = specs and specs[spec]
+    if specData then
+      playerButton.Power:ApplyRoleHeight(specData.roleID)
+    end
   end
 end
 
@@ -233,7 +240,7 @@ local function receiveSharedSpec(specID, _, _, playerName)
       if playerButton.SpecName.Enabled then
         playerButton.SpecName:SetSpec()
       end
-      refreshSpecIcons(playerButton)
+      refreshSpecDisplay(playerButton, currentSpec)
     end
   end
 end
@@ -506,7 +513,7 @@ local function receiveFriendlyInspection(guid)
     inspectQueue[guid] = nil
     playerButton.SpecName:SetSpec()
     if isMopClassic then
-      refreshSpecIcons(playerButton)
+      refreshSpecDisplay(playerButton, friendlySpecs[guid])
     end
   elseif inspectQueue[guid] then
     inspectQueue[guid].nextAttempt = GetTime() + 3
