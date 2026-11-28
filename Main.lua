@@ -1261,8 +1261,8 @@ function BattleGroundEnemies:Disable()
   self:UnregisterEvents()
   self._ccSpellCache = nil
   local specName = self.ButtonModules.SpecName
-  if specName.ClearBattlegroundSpecs then
-    specName:ClearBattlegroundSpecs()
+  if specName.ClearSharedSpecs then
+    specName:ClearSharedSpecs()
   end
   RequestFrame:Hide()
   stopFakePlayersTicker()
@@ -3707,6 +3707,10 @@ function BattleGroundEnemies:HarvestPlayerHistory()
         else
           guildToStore = existing.GuildName
         end
+        local lastSpec = scoreInfo.talentSpec
+        if IsForever and not self.ButtonModules.SpecName:GetForeverSpecData(scoreInfo.classToken, lastSpec) then
+          lastSpec = existing.lastSpec
+        end
         db.PlayerHistory[key] = {
           name = key,
           guid = scoreInfo.guid,
@@ -3716,7 +3720,7 @@ function BattleGroundEnemies:HarvestPlayerHistory()
           GuildName = guildToStore,
           lastPowerType = powerType or existing.lastPowerType,
           realmName = realm or existing.realmName,
-          lastSpec = scoreInfo.talentSpec,
+          lastSpec = lastSpec,
           lastRole = scoreInfo.roleAssigned,
           honorLevel = scoreInfo.honorLevel,
           seenCount = (existing.seenCount or 0) + 1,
@@ -3746,9 +3750,7 @@ end
 -- Conversions:
 --   GuildName: GetGuildInfo nil → store as `false` (matches scoreboard
 --              "confirmed guildless" three-state semantics).
--- Skipped (raid source can't reliably match scoreboard format; preserved
--- from existing entry instead so end-of-match scoreboard refresh fills them):
---   lastSpec: requires async NotifyInspect.
+-- Preserve the previous spec until LibSpecialization supplies one from this match.
 --   lastRole: scoreboard `roleAssigned` is a bitmask (1=Leader, 2=Tank,
 --             4=Healer, 8=Damage) including the leader bit; UnitGroupRoles-
 --             Assigned ("TANK"/"HEALER"/"DAMAGER"/"NONE") doesn't expose
@@ -3773,6 +3775,7 @@ function BattleGroundEnemies:HarvestRaidRoster()
 
   local now = time()
 
+  local specName = (IsForever or isMopClassic) and self.ButtonModules.SpecName
   local function harvestUnit(unit)
     if not UnitExists(unit) then
       return
@@ -3848,7 +3851,7 @@ function BattleGroundEnemies:HarvestRaidRoster()
       GuildName = guildToStore,
       lastPowerType = powerType or existing.lastPowerType,
       realmName = realm or existing.realmName,
-      lastSpec = existing.lastSpec, -- raid source can't provide; preserve
+      lastSpec = (specName and specName:GetSharedSpec(key, classToken, gender)) or existing.lastSpec,
       lastRole = existing.lastRole, -- bitmask format mismatch; preserve
       honorLevel = honor or existing.honorLevel,
       seenCount = existing.seenCount or 0, -- only end-of-match increments

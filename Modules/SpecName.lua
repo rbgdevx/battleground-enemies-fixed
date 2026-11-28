@@ -14,6 +14,8 @@ local LibSpec = (IsForever or isMopClassic) and LibStub("LibSpecialization", tru
 local GetGroupDisplayInfoByTreeID = IsForever and C_Traits.GetGroupDisplayInfoByTreeID
 local IsInInstance = IsInInstance
 local CanonicalName = BattleGroundEnemies.CanonicalName
+local GetCanonicalUnitName = BattleGroundEnemies.GetCanonicalUnitName
+local UnitTokenFromGUID = UnitTokenFromGUID
 local GetArenaOpponentSpec = GetArenaOpponentSpec
 local GetSpecializationInfoByID = GetSpecializationInfoByID
 local GetSpecialization = isMopClassic and C_SpecializationInfo.GetSpecialization
@@ -27,6 +29,7 @@ local NotifyInspect = NotifyInspect
 local ClearInspectPlayer = ClearInspectPlayer
 local UnitGUID = UnitGUID
 local UnitSex = UnitSex
+local UnitSexBase = isMopClassic and UnitSexBase
 local GetTime = GetTime
 local InCombatLockdown = InCombatLockdown
 local issecretvalue = issecretvalue
@@ -100,50 +103,146 @@ local specName = BattleGroundEnemies:NewButtonModule({
   },
 })
 
-local battlegroundSpecs = LibSpec and {}
-local getBattlegroundSpecName = GetSpecializationNameForSpecID
+local sharedSpecs = LibSpec and {}
+local getForeverSharedSpecName
 
-if LibSpec and IsForever then
-  -- One class tree per class. Get the localized branch names from the client.
-  local classTreeIDs = { 1082, 1089, 1091, 1100, 1111, 1112, 1114, 1116, 1117 }
-  local talentGroupNames
-  getBattlegroundSpecName = function(groupID)
-    if not talentGroupNames then
-      talentGroupNames = {}
-      for _, treeID in ipairs(classTreeIDs) do
-        for _, group in ipairs(GetGroupDisplayInfoByTreeID(treeID)) do
-          talentGroupNames[group.groupID] = group.displayName
+if IsForever then
+  -- Client tree IDs for the nine playable classes. Use the client's names and art.
+  local classTreeIDs = {
+    DRUID = 1089, HUNTER = 1091, MAGE = 1112, PALADIN = 1100, PRIEST = 1114,
+    ROGUE = 1111, SHAMAN = 1082, WARLOCK = 1116, WARRIOR = 1117,
+  }
+  local namesByGroupID = {}
+  local specDataByClass = {}
+  local function loadClassSpecData(class)
+    local specs = {}
+    local treeID = classTreeIDs[class]
+    if treeID then
+      for _, group in ipairs(GetGroupDisplayInfoByTreeID(treeID)) do
+        namesByGroupID[group.groupID] = group.displayName
+        specs[group.displayName] = { specIcon = group.icon }
+      end
+    end
+    specDataByClass[class] = specs
+    return specs
+  end
+
+  function specName:GetForeverSpecData(class, spec)
+    if type(class) ~= "string" or issecretvalue(class) or type(spec) ~= "string" or issecretvalue(spec) then
+      return
+    end
+    local specs = specDataByClass[class] or loadClassSpecData(class)
+    return specs[spec]
+  end
+
+  getForeverSharedSpecName = function(groupID)
+    if not namesByGroupID[groupID] then
+      for class in pairs(classTreeIDs) do
+        if not specDataByClass[class] then
+          loadClassSpecData(class)
+        end
+        if namesByGroupID[groupID] then
+          break
         end
       end
     end
-    return talentGroupNames[groupID]
+    return namesByGroupID[groupID]
   end
 end
 
-local function receiveBattlegroundSpec(specID, _, _, playerName)
+function specName:GetSharedSpec(playerName, class, gender)
+  local spec = sharedSpecs and sharedSpecs[playerName]
+  if not spec then
+    return
+  end
+  if IsForever then
+    if self:GetForeverSpecData(class, spec) then
+      return spec
+    end
+  else
+    local specs = Data.Classes[class]
+    local localizedSpec = specs and GetSpecializationNameForSpecID(spec, gender)
+    if localizedSpec and specs[localizedSpec] then
+      return localizedSpec
+    end
+  end
+end
+
+local function getRowSharedSpec(details, verifiedUnit)
+  local name = details.PlayerName
+  if not sharedSpecs or not sharedSpecs[name] then
+    return
+  end
+
+  local gender
+  if isMopClassic then
+    local unit = verifiedUnit or details.unitID
+    if unit and (verifiedUnit or (details.GUID and UnitGUID(unit) == details.GUID)) then
+      gender = UnitSexBase(unit)
+    end
+  end
+  return specName:GetSharedSpec(name, details.PlayerClass, gender)
+end
+
+local function refreshSpecIcons(playerButton)
+  if playerButton.Role.Enabled then
+    playerButton.Role:ApplyAllSettings()
+  end
+  if playerButton.SpecClassPriority.Enabled then
+    playerButton.SpecClassPriority:UpdateSpecIcon()
+  end
+end
+
+local function receiveSharedSpec(specID, _, _, playerName)
   local _, instanceType = IsInInstance()
-  if instanceType ~= "pvp" then
+  if instanceType ~= "pvp" and not (isMopClassic and instanceType == "arena") then
+    return
+  end
+  if type(playerName) ~= "string" or playerName == "" then
     return
   end
 
-  local spec = getBattlegroundSpecName(specID)
+  local spec = specID
+  if IsForever then
+    spec = getForeverSharedSpecName(specID)
+  end
   local name = CanonicalName(BattleGroundEnemies, playerName)
-  if not spec or spec == battlegroundSpecs[name] then
+  if not spec or spec == "" or spec == sharedSpecs[name] then
     return
   end
-  battlegroundSpecs[name] = spec
+  sharedSpecs[name] = spec
 
-  local playerButton = BattleGroundEnemies.Allies.Players[name]
-  if playerButton and playerButton.SpecName.Enabled then
-    playerButton.SpecName:SetSpec()
+  -- The roster harvest creates verified entries, including when Allies is off.
+  local db = BattleGroundEnemies.db
+  local history = db and db.global and db.global.PlayerHistory and db.global.PlayerHistory[name]
+  if history and type(history.guid) == "string" and not issecretvalue(history.guid) then
+    local unit = UnitTokenFromGUID(history.guid)
+    if not issecretvalue(unit) and GetCanonicalUnitName(BattleGroundEnemies, unit) == name then
+      local gender = isMopClassic and UnitSexBase(unit) or nil
+      local normalizedSpec = specName:GetSharedSpec(name, history.classToken, gender)
+      if normalizedSpec then
+        history.lastSpec = normalizedSpec
+      end
+    end
+  end
+
+  local playerButton = BattleGroundEnemies.Allies.Players[name] or BattleGroundEnemies.Enemies.Players[name]
+  if playerButton then
+    local currentSpec, fromLibrary = specName:GetCurrentSpec(playerButton)
+    if fromLibrary and currentSpec then
+      if playerButton.SpecName.Enabled then
+        playerButton.SpecName:SetSpec()
+      end
+      refreshSpecIcons(playerButton)
+    end
   end
 end
 
 if LibSpec then
-  LibSpec.RegisterGroup(specName, receiveBattlegroundSpec)
+  LibSpec.RegisterGroup(specName, receiveSharedSpec)
 
-  function specName:ClearBattlegroundSpecs()
-    wipe(battlegroundSpecs)
+  function specName:ClearSharedSpecs()
+    wipe(sharedSpecs)
   end
 end
 
@@ -300,21 +399,71 @@ local function applyFriendlySpec(display, spec, hasLine)
   end
 end
 
+local function getPlayerOrInspectedSpec(unit, guid)
+  if unit == "player" then
+    return GetPlayerSpecName()
+  elseif unit then
+    return friendlySpecs[guid]
+  end
+end
+
+local function getScoreboardSpec(playerButton)
+  local details = playerButton.PlayerDetails
+  local spec = details.PlayerSpecNameScoreboard
+  if type(spec) ~= "string" or (not issecretvalue(spec) and spec == "") then
+    return
+  end
+  if not IsForever or specName:GetForeverSpecData(details.PlayerClass, spec) then
+    return spec
+  end
+end
+
+-- MoP and Forever share the same live source order for text and icons.
+function specName:GetCurrentSpec(playerButton)
+  local details = playerButton.PlayerDetails
+  if IsTestmodeActive(BattleGroundEnemies) then
+    return getScoreboardSpec(playerButton)
+  end
+
+  if isMopClassic then
+    local spec
+    if details.unitID == "player" and not playerButton.PlayerIsEnemy then
+      spec = GetPlayerSpecName()
+    elseif isFriendlyArenaRow(playerButton) then
+      spec = getPlayerOrInspectedSpec(getFriendlyArenaUnit(playerButton))
+    else
+      local arenaIndex = GetArenaOpponentIndex(playerButton)
+      if arenaIndex then
+        local specID, gender = GetArenaOpponentSpec(arenaIndex)
+        if specID and specID > 0 then
+          local _, name = GetSpecializationInfoByID(specID, gender)
+          spec = name
+        end
+      end
+    end
+    if spec and spec ~= "" then
+      return spec
+    end
+  end
+
+  local scoreboardSpec = getScoreboardSpec(playerButton)
+  if type(scoreboardSpec) == "string" then
+    return scoreboardSpec
+  end
+  return getRowSharedSpec(details), true
+end
+
 local function setFriendlyArenaSpec(display, playerButton)
   if not isFriendlyArenaRow(playerButton) then
     return false
   end
   local unit, guid = getFriendlyArenaUnit(playerButton)
-  local spec
-  if unit == "player" then
-    spec = GetPlayerSpecName()
-  elseif unit then
-    spec = friendlySpecs[guid]
-  end
+  local spec = getPlayerOrInspectedSpec(unit, guid)
   if spec and spec ~= "" then
     applyFriendlySpec(display, spec, true)
   else
-    local scoreboardSpec = playerButton.PlayerDetails.PlayerSpecNameScoreboard
+    local details = playerButton.PlayerDetails
+    local scoreboardSpec = details.PlayerSpecNameScoreboard
     local kind = type(scoreboardSpec)
     local hasScoreboardSpec = kind ~= "nil" and kind ~= "boolean"
     if hasScoreboardSpec and not issecretvalue(scoreboardSpec) and scoreboardSpec == "" then
@@ -323,7 +472,8 @@ local function setFriendlyArenaSpec(display, playerButton)
     if hasScoreboardSpec then
       applyFriendlySpec(display, scoreboardSpec, true)
     else
-      applyFriendlySpec(display, nil, false)
+      local sharedSpec = isMopClassic and getRowSharedSpec(details, unit)
+      applyFriendlySpec(display, sharedSpec, type(sharedSpec) == "string")
     end
     if unit and unit ~= "player" and not hasScoreboardSpec then
       local state = inspectQueue[guid]
@@ -355,6 +505,9 @@ local function receiveFriendlyInspection(guid)
   if resolved then
     inspectQueue[guid] = nil
     playerButton.SpecName:SetSpec()
+    if isMopClassic then
+      refreshSpecIcons(playerButton)
+    end
   elseif inspectQueue[guid] then
     inspectQueue[guid].nextAttempt = GetTime() + 3
   end
@@ -495,16 +648,17 @@ function specName:AttachToPlayerButton(playerButton)
       return
     end
 
-    if LibSpec and not playerButton.PlayerIsEnemy and BattleGroundEnemies.cachedInstanceType == "pvp"
-      and not IsTestmodeActive(BattleGroundEnemies) then
-      local spec = battlegroundSpecs[playerButton.PlayerDetails.PlayerName]
-      if spec or IsForever then
-        self.fs:SetText(spec or "")
-        return
-      end
+    if setFriendlyArenaSpec(self, playerButton) then
+      return
     end
 
-    if setFriendlyArenaSpec(self, playerButton) then
+    if isMopClassic or IsForever then
+      local spec = specName:GetCurrentSpec(playerButton)
+      if type(spec) == "string" then
+        self.fs:SetText(spec)
+      else
+        self.fs:SetText("")
+      end
       return
     end
 
@@ -522,14 +676,6 @@ function specName:AttachToPlayerButton(playerButton)
       local arenaIndex = GetArenaOpponentIndex(playerButton)
       if arenaIndex and UpdateArenaOpponentSpecDisplay then
         UpdateArenaOpponentSpecDisplay({ specNameText = self.fs }, arenaIndex)
-      elseif arenaIndex and isMopClassic then
-        local specID, gender = GetArenaOpponentSpec(arenaIndex)
-        local arenaSpecName
-        if specID and specID > 0 then
-          local _, name = GetSpecializationInfoByID(specID, gender)
-          arenaSpecName = name
-        end
-        self.fs:SetText(arenaSpecName or "")
       else
         self.fs:SetText("")
       end

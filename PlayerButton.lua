@@ -52,9 +52,9 @@ local CheckInteractDistance = CheckInteractDistance
 local IsItemInRange = C_Item and C_Item.IsItemInRange
 local C_Spell = C_Spell
 local isMopClassic = WOW_PROJECT_ID == WOW_PROJECT_MISTS_CLASSIC
-local GetArenaOpponentSpec = GetArenaOpponentSpec
-local GetSpecializationInfoByID = GetSpecializationInfoByID
-local GetArenaOpponentIndex = BattleGroundEnemies.GetArenaOpponentIndex
+local isRetail = WOW_PROJECT_ID == WOW_PROJECT_MAINLINE
+local IsForever = Data.IsForever
+local issecretvalue = issecretvalue
 
 --lua
 local math_floor = math.floor
@@ -66,6 +66,39 @@ local unpack = unpack
 
 local InCombatLockdownRestriction = function(unit)
   return InCombatLockdown() and not UnitCanAttack("player", unit)
+end
+
+local function getSpecData(specName, class, spec)
+  if type(spec) ~= "string" or issecretvalue(spec) then
+    return
+  end
+  if IsForever then
+    return specName:GetForeverSpecData(class, spec)
+  end
+  local specs = Data.Classes[class]
+  return specs and specs[spec]
+end
+
+local function getSavedSpecData(details, role, specName)
+  local spec = details.PlayerSpecName
+  if IsForever then
+    local db = BattleGroundEnemies.db
+    local history = db and db.global and db.global.PlayerHistory and db.global.PlayerHistory[details.PlayerName]
+    spec = history and history.lastSpec
+  end
+
+  local specData = getSpecData(specName, details.PlayerClass, spec)
+  if not specData then
+    return
+  end
+
+  local hasCurrentRole = not issecretvalue(role)
+    and details._PlayerRoleSource ~= "harvest"
+    and (role == "TANK" or role == "HEALER" or role == "DAMAGER" or (type(role) == "number" and role >= 2))
+  -- A Forever history entry identifies a branch. Its role cannot be validated.
+  if not hasCurrentRole or (not IsForever and specData.roleID == role) then
+    return specData
+  end
 end
 
 -- Manual drag controller for the player-frame parent.
@@ -478,22 +511,24 @@ function BattleGroundEnemies:CreatePlayerButton(mainframe, num)
     end
     local class = self.PlayerDetails.PlayerClass
     local spec = self.PlayerDetails.PlayerSpecName
-    if isMopClassic then
-      local arenaIndex = GetArenaOpponentIndex(self)
-      if arenaIndex then
-        local specID, gender = GetArenaOpponentSpec(arenaIndex)
-        if specID and specID > 0 then
-          local _, arenaSpecName = GetSpecializationInfoByID(specID, gender)
-          spec = arenaSpecName
-        end
+    if class and not (issecretvalue and issecretvalue(class)) and (isMopClassic or IsForever) then
+      local details = self.PlayerDetails
+      local specName = BattleGroundEnemies.ButtonModules.SpecName
+      local currentSpec = specName:GetCurrentSpec(self)
+      if type(currentSpec) == "string" and not issecretvalue(currentSpec) then
+        return getSpecData(specName, class, currentSpec)
+      end
+      if IsForever or details._PlayerSpecNameSource == "harvest" then
+        return getSavedSpecData(details, details.PlayerRole, specName)
       end
     end
     if class and spec and not (issecretvalue and (issecretvalue(class) or issecretvalue(spec))) then
-      local t = Data.Classes[class]
-      if t then
-        t = t[spec]
-        return t
+      local details = self.PlayerDetails
+      if isRetail and not self.PlayerIsEnemy and details._PlayerSpecNameSource == "harvest" then
+        return getSavedSpecData(details, details.groupRole)
       end
+      local specs = Data.Classes[class]
+      return specs and specs[spec]
     end
   end
 

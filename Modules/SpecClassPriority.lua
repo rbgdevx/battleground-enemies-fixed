@@ -2,7 +2,6 @@
 local Data = select(2, ...)
 ---@class BattleGroundEnemies
 local BattleGroundEnemies = BattleGroundEnemies
-local IsForever = Data.IsForever
 local L = Data.L
 local CreateFrame = CreateFrame
 local GetSpellTexture = C_Spell and C_Spell.GetSpellTexture or GetSpellTexture
@@ -374,14 +373,9 @@ local function attachToPlayerButton(playerButton)
     end
   end
 
-  frame.ApplyAllSettings = function(self)
-    if not self.config then
-      return
-    end
-    local moduleSettings = self.config
-    self:Show()
+  function frame:UpdateSpecIcon()
     local playerDetails = playerButton.PlayerDetails
-    if not playerDetails then
+    if not self.config or not playerDetails then
       return
     end
     self.ShowsSpec = false
@@ -393,7 +387,7 @@ local function attachToPlayerButton(playerButton)
       self.ArenaSpecIcon:SetAlpha(0)
     end
     local specData = playerButton:GetSpecData()
-    if not IsForever and specData and self.config.showSpecIfExists then
+    if specData and self.config.showSpecIfExists then
       self.SpecClassIcon:SetTexture(specData.specIcon)
       self.ShowsSpec = true
     else
@@ -423,6 +417,18 @@ local function attachToPlayerButton(playerButton)
       self.SpecClassIcon:SetAlphaFromBoolean(hasSpec, 0, 1)
     end
     self:CropImage()
+  end
+
+  frame.ApplyAllSettings = function(self)
+    if not self.config then
+      return
+    end
+    local moduleSettings = self.config
+    self:Show()
+    if not playerButton.PlayerDetails then
+      return
+    end
+    self:UpdateSpecIcon()
     self.Cooldown:ApplyCooldownSettings(moduleSettings.Cooldown, true, { 0, 0, 0, 0.5 })
     if not moduleSettings.showHighestPriority then
       self:ResetPriorityData()

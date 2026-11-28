@@ -107,7 +107,7 @@ read_globals = {
   "UnitIsDeadOrGhost", "UnitIsFriend", "UnitIsGhost", "UnitIsGroupAssistant",
   "UnitIsGroupLeader", "UnitIsPlayer", "UnitIsUnit", "UnitIsVisible", "UnitLevel", "UnitName",
   "UnitPower", "UnitPowerMax", "UnitPowerType", "UnitRace", "UnitRealmRelationship", "UnitSex",
-  "UnitSexBase", "VIDEO_OPTIONS_ENABLED", "WOW_PROJECT_BURNING_CRUSADE_CLASSIC",
+  "UnitSexBase", "UnitTokenFromGUID", "VIDEO_OPTIONS_ENABLED", "WOW_PROJECT_BURNING_CRUSADE_CLASSIC",
   "WOW_PROJECT_CAMELOT", "WOW_PROJECT_CATACLYSM_CLASSIC", "WOW_PROJECT_CLASSIC", "WOW_PROJECT_ID",
   "WOW_PROJECT_MAINLINE", "WOW_PROJECT_WRATH_CLASSIC", "date", "debugprofilestop", "format",
   "geterrorhandler", "hooksecurefunc", "issecretvalue", "securecallfunction", "sort",
