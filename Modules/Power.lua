@@ -166,13 +166,13 @@ function power:AttachToPlayerButton(playerButton)
   playerButton.Power.Background:SetAllPoints()
   playerButton.Power.Background:SetTexture("Interface/Buttons/WHITE8X8")
 
-  function playerButton.Power:CheckForNewPowerColor(powerToken)
+  function playerButton.Power:CheckForNewPowerColor(powerToken, isPreset)
     if not powerToken then
       return
     end
     -- If we already have a class-confirmed power token, don't let scan results
     -- override it (a stale unit token can feed us the wrong unit's power type)
-    if self.classConfirmedToken then
+    if self.classConfirmedToken and not isPreset then
       return
     end
 
@@ -182,6 +182,9 @@ function power:AttachToPlayerButton(playerButton)
         self:SetStatusBarColor(color.r, color.g, color.b)
         self.powerToken = powerToken
       end
+    end
+    if isPreset then
+      self.classConfirmedToken = true
     end
   end
 
@@ -274,10 +277,7 @@ function power:AttachToPlayerButton(playerButton)
       powerToken = t.Ressource
     end
 
-    self:CheckForNewPowerColor(powerToken)
-    if powerToken then
-      self.classConfirmedToken = true
-    end
+    self:CheckForNewPowerColor(powerToken, true)
 
     -- Set presumptive fill: resources that regen passively start full, others start empty
     if powerToken and fullByDefault[powerToken] then
