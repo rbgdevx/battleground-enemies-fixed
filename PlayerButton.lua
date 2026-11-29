@@ -696,7 +696,9 @@ function BattleGroundEnemies:CreatePlayerButton(mainframe, num)
 
     Mixin(moduleConfigOnButton, globalModuleConfig, playerSizeModuleConfig)
 
-    if moduleConfigOnButton.Enabled and BattleGroundEnemies:IsModuleEnabledOnThisExpansion(moduleName, self.PlayerType) then
+    if
+      moduleConfigOnButton.Enabled and BattleGroundEnemies:IsModuleEnabledOnThisExpansion(moduleName, self.PlayerType)
+    then
       moduleFrameOnButton.Enabled = true
     else
       moduleFrameOnButton.Enabled = false

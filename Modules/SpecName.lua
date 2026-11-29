@@ -109,8 +109,15 @@ local getForeverSharedSpecName
 if IsForever then
   -- Client tree IDs for the nine playable classes. Use the client's names and art.
   local classTreeIDs = {
-    DRUID = 1089, HUNTER = 1091, MAGE = 1112, PALADIN = 1100, PRIEST = 1114,
-    ROGUE = 1111, SHAMAN = 1082, WARLOCK = 1116, WARRIOR = 1117,
+    DRUID = 1089,
+    HUNTER = 1091,
+    MAGE = 1112,
+    PALADIN = 1100,
+    PRIEST = 1114,
+    ROGUE = 1111,
+    SHAMAN = 1082,
+    WARLOCK = 1116,
+    WARRIOR = 1117,
   }
   local namesByGroupID = {}
   local specDataByClass = {}
