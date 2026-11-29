@@ -3,6 +3,7 @@ local Data = select(2, ...)
 ---@class BattleGroundEnemies
 local BattleGroundEnemies = BattleGroundEnemies
 local L = Data.L
+local HasBattlegroundDR = Data.IsClassicEra or Data.IsBurningCrusade
 local UsesCombatLogDR = WOW_PROJECT_ID == WOW_PROJECT_MISTS_CLASSIC or Data.IsClassicEra or Data.IsBurningCrusade
 local DRList = UsesCombatLogDR and LibStub("DRList-1.0")
 local GetSpellTexture = UsesCombatLogDR and C_Spell.GetSpellTexture
@@ -952,7 +953,7 @@ function dRTracking:AttachToPlayerButton(playerButton)
     if not playerButton.PlayerIsEnemy then
       return
     end
-    if (BattleGroundEnemies.Testmode.PlayerCountTestmode or 5) > 5 then
+    if not HasBattlegroundDR and (BattleGroundEnemies.Testmode.PlayerCountTestmode or 5) > 5 then
       if #self.inputs > 0 then
         self:Reset()
       end
