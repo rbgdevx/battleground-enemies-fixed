@@ -68,7 +68,7 @@ local function setPowerColor(bar, r, g, b)
   end
 end
 
-local function updateLivePower(bar, playerButton, unitID)
+local function updateLivePower(bar, playerButton, unitID, skipColor)
   if not unitID or not isPowerUnit(playerButton, unitID) then
     return false
   end
@@ -91,7 +91,9 @@ local function updateLivePower(bar, playerButton, unitID)
 
   -- The status bar can display a secret value directly.
   bar:SetValue(UnitPowerPercent(unitID, powerType))
-  setPowerColor(bar, getPowerColor(unitID, showOnRaid, powerType, powerToken, altR, altG, altB))
+  if not skipColor then
+    setPowerColor(bar, getPowerColor(unitID, showOnRaid, powerType, powerToken, altR, altG, altB))
+  end
   return true
 end
 
@@ -211,19 +213,22 @@ function power:AttachToPlayerButton(playerButton)
   playerButton.Power.Background:SetAllPoints()
   playerButton.Power.Background:SetTexture("Interface/Buttons/WHITE8X8")
 
-  function playerButton.Power:UpdatePower(unitID)
+  function playerButton.Power:UpdatePower(unitID, fillOnly)
     if BattleGroundEnemies.states.testmodeActive then
       self:SetValue(math_random(0, 100) / 100)
       return
     end
 
+    local wasShown = self:IsShown()
     local visible = false
     if self:ShouldShowInArena() then
+      -- Recolor when a previously hidden bar receives a usable reading.
+      local skipColor = fillOnly and wasShown and self.colorR ~= nil
       -- Keep token failures or restricted reads inside the existing protected-call boundary.
-      local ok, hasPower = pcall(updateLivePower, self, playerButton, unitID)
+      local ok, hasPower = pcall(updateLivePower, self, playerButton, unitID, skipColor)
       visible = ok and hasPower
     end
-    if self:IsShown() ~= visible then
+    if wasShown ~= visible then
       self:SetShown(visible)
       playerButton:UpdateHealthBarLayout()
     end

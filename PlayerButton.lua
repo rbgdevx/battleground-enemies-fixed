@@ -1666,7 +1666,7 @@ function BattleGroundEnemies:CreatePlayerButton(mainframe, num)
   playerButton.UNIT_ABSORB_AMOUNT_CHANGED = playerButton.UNIT_HEALTH
   playerButton.UNIT_HEAL_ABSORB_AMOUNT_CHANGED = playerButton.UNIT_HEALTH
 
-  function playerButton:UNIT_POWER_FREQUENT(unitID, powerToken)
+  function playerButton:UNIT_POWER_FREQUENT(unitID, fillOnly)
     if not self.isShown then
       return
     end
@@ -1693,7 +1693,7 @@ function BattleGroundEnemies:CreatePlayerButton(mainframe, num)
       return
     end
 
-    self:DispatchEvent("UpdatePower", queryID, powerToken)
+    self:DispatchEvent("UpdatePower", queryID, fillOnly)
   end
 
   function playerButton:UpdateTargetedByEnemy(otherButton, targeted)

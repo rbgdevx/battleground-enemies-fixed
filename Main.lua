@@ -2672,7 +2672,7 @@ BattleGroundEnemies.UNIT_HEAL_PREDICTION = BattleGroundEnemies.UNIT_HEALTH
 BattleGroundEnemies.UNIT_ABSORB_AMOUNT_CHANGED = BattleGroundEnemies.UNIT_HEALTH
 BattleGroundEnemies.UNIT_HEAL_ABSORB_AMOUNT_CHANGED = BattleGroundEnemies.UNIT_HEALTH
 
-function BattleGroundEnemies:UNIT_POWER_FREQUENT(unitID, powerToken)
+local function updatePlayerPower(self, unitID, fillOnly)
   local playerButton = self:GetPlayerbuttonByUnitID(unitID, "Enemies")
 
   -- If not found (rejected friendly unit), check ally buttons by unitID
@@ -2688,16 +2688,23 @@ function BattleGroundEnemies:UNIT_POWER_FREQUENT(unitID, powerToken)
   end
 
   if playerButton then
-    playerButton:UNIT_POWER_FREQUENT(unitID, powerToken)
+    playerButton:UNIT_POWER_FREQUENT(unitID, fillOnly)
   end
 end
 
-BattleGroundEnemies.UNIT_POWER_UPDATE = BattleGroundEnemies.UNIT_POWER_FREQUENT
-BattleGroundEnemies.UNIT_MAXPOWER = BattleGroundEnemies.UNIT_POWER_FREQUENT
-BattleGroundEnemies.UNIT_DISPLAYPOWER = BattleGroundEnemies.UNIT_POWER_FREQUENT
-BattleGroundEnemies.UNIT_POWER_BAR_SHOW = BattleGroundEnemies.UNIT_POWER_FREQUENT
-BattleGroundEnemies.UNIT_POWER_BAR_HIDE = BattleGroundEnemies.UNIT_POWER_FREQUENT
-BattleGroundEnemies.UNIT_CONNECTION = BattleGroundEnemies.UNIT_POWER_FREQUENT
+function BattleGroundEnemies:UNIT_POWER_UPDATE(unitID)
+  updatePlayerPower(self, unitID, true)
+end
+
+BattleGroundEnemies.UNIT_MAXPOWER = BattleGroundEnemies.UNIT_POWER_UPDATE
+
+function BattleGroundEnemies:UNIT_DISPLAYPOWER(unitID)
+  updatePlayerPower(self, unitID)
+end
+
+BattleGroundEnemies.UNIT_POWER_BAR_SHOW = BattleGroundEnemies.UNIT_DISPLAYPOWER
+BattleGroundEnemies.UNIT_POWER_BAR_HIDE = BattleGroundEnemies.UNIT_DISPLAYPOWER
+BattleGroundEnemies.UNIT_CONNECTION = BattleGroundEnemies.UNIT_DISPLAYPOWER
 
 BattleGroundEnemies.PendingUpdates = {}
 function BattleGroundEnemies:QueueForUpdateAfterCombat(tbl, funcName)
