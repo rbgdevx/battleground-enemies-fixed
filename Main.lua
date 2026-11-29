@@ -1266,6 +1266,9 @@ end
 function BattleGroundEnemies:Disable()
   self.enabled = false
   self:UnregisterEvents()
+  if Data.UpdateCombatLogDRRegistration then
+    Data.UpdateCombatLogDRRegistration()
+  end
   self._ccSpellCache = nil
   local specName = self.ButtonModules.SpecName
   if specName.ClearSharedSpecs then
@@ -1325,6 +1328,9 @@ function BattleGroundEnemies:Enable()
   self._allySpecCount = nil
 
   self:RegisterEvents()
+  if Data.UpdateCombatLogDRRegistration then
+    Data.UpdateCombatLogDRRegistration()
+  end
   StartButtonUpdateTicker()
   -- Re-arm persistent tickers cancelled by Disable(). Explicit start here
   -- guarantees they resume without depending on PEW (TargetScanTicker) or

@@ -365,11 +365,14 @@ if UsesCombatLogDR then
     return mainframe:ShouldBeEnabled() and mainframe.playerCountConfig.ButtonModules.DRTracking.Enabled
   end
 
+  local function shouldTrackCombatLog(addon)
+    return addon.enabled
+      and not addon:IsTestmodeActive()
+      and (hasEnabledDR(addon.Enemies) or hasEnabledDR(addon.Allies))
+  end
+
   local function dispatchCombatLog(addon)
-    if not addon.enabled or addon:IsTestmodeActive() then
-      return
-    end
-    if not (hasEnabledDR(addon.Enemies) or hasEnabledDR(addon.Allies)) then
+    if not shouldTrackCombatLog(addon) then
       return
     end
     local _, event, _, _, _, sourceFlags, _, guid, name, _, _, spellID, _, _, auraType = CombatLogGetCurrentEventInfo()
@@ -400,20 +403,20 @@ if UsesCombatLogDR then
     end
   end
 
-  local frame = CreateFrame("Frame")
-  frame:RegisterEvent("PLAYER_ENTERING_WORLD")
-  frame:SetScript("OnEvent", function(self, event)
-    if event == "PLAYER_ENTERING_WORLD" then
-      local _, instanceType = IsInInstance()
-      if instanceType == "pvp" or instanceType == "arena" then
-        self:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
-      else
-        self:UnregisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
-      end
-    else
-      dispatchCombatLog(BattleGroundEnemies)
-    end
+  local combatLogEvent = "COMBAT_LOG_EVENT_UNFILTERED"
+  dRTracking:SetScript("OnEvent", function()
+    dispatchCombatLog(BattleGroundEnemies)
   end)
+
+  function Data.UpdateCombatLogDRRegistration()
+    local shouldRegister = shouldTrackCombatLog(BattleGroundEnemies) and BattleGroundEnemies:IsInPvPInstance()
+    local registered = dRTracking:IsEventRegistered(combatLogEvent)
+    if shouldRegister and not registered then
+      dRTracking:RegisterEvent(combatLogEvent)
+    elseif registered and not shouldRegister then
+      dRTracking:UnregisterEvent(combatLogEvent)
+    end
+  end
 end
 
 local arenaDrBorderPieces = {

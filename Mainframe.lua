@@ -562,7 +562,11 @@ local function CreateMainFrame(playerType)
   end
 
   function mainframe:NoActivePlayercountProfile()
+    local hadProfile = self.playerCountConfig
     self.playerCountConfig = false
+    if hadProfile and Data.UpdateCombatLogDRRegistration then
+      Data.UpdateCombatLogDRRegistration()
+    end
     self:Disable()
   end
 
@@ -740,6 +744,9 @@ local function CreateMainFrame(playerType)
 
     if forceUpdate or foundProfilesForPlayerCount[1] ~= self.playerCountConfig then
       self.playerCountConfig = foundProfilesForPlayerCount[1]
+      if Data.UpdateCombatLogDRRegistration then
+        Data.UpdateCombatLogDRRegistration()
+      end
       self:ApplyPlayerCountProfileSettings()
     end
   end
