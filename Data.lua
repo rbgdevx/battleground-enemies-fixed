@@ -508,7 +508,7 @@ do
     [252] = "RUNIC_POWER", --Unholy
     --Demon Hunter
     [577] = "FURY", --Havoc
-    [581] = "PAIN", --Vengeance
+    [581] = "FURY", --Vengeance
     --Druid
     [102] = isMopClassic and "MANA" or "LUNAR_POWER", --Balance
     [103] = "ENERGY", --Feral Combat
@@ -544,7 +544,7 @@ do
     [261] = "ENERGY", --Subtlety
     --Shaman,
     [262] = isMopClassic and "MANA" or "MAELSTROM", --Elemental
-    [263] = isMopClassic and "MANA" or "MAELSTROM", --Enhancement
+    [263] = "MANA", --Enhancement
     [264] = "MANA", --Restoration
     --Warlock
     [265] = "MANA", --Affliction
@@ -559,7 +559,7 @@ do
   local ClassRessources = { --used for TBCC
     WARRIOR = "RAGE",
     PALADIN = "MANA",
-    HUNTER = "MANA",
+    HUNTER = (IsRetail or isMopClassic) and "FOCUS" or "MANA",
     ROGUE = "ENERGY",
     PRIEST = "MANA",
     SHAMAN = "MANA",

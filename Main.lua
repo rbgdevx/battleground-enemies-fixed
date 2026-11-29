@@ -982,8 +982,6 @@ BattleGroundEnemies.GeneralEvents = {
   "UNIT_POWER_UPDATE",
   "UNIT_MAXPOWER",
   "UNIT_DISPLAYPOWER",
-  "UNIT_POWER_BAR_SHOW",
-  "UNIT_POWER_BAR_HIDE",
   "UNIT_CONNECTION",
   -- PLAYER_REGEN_ENABLED and PLAYER_REGEN_DISABLED are registered permanently
   -- in PLAYER_LOGIN so they survive UnregisterEvents(). This ensures the combat
@@ -2720,8 +2718,6 @@ function BattleGroundEnemies:UNIT_DISPLAYPOWER(unitID)
   updatePlayerPower(self, unitID)
 end
 
-BattleGroundEnemies.UNIT_POWER_BAR_SHOW = BattleGroundEnemies.UNIT_DISPLAYPOWER
-BattleGroundEnemies.UNIT_POWER_BAR_HIDE = BattleGroundEnemies.UNIT_DISPLAYPOWER
 BattleGroundEnemies.UNIT_CONNECTION = BattleGroundEnemies.UNIT_DISPLAYPOWER
 
 BattleGroundEnemies.PendingUpdates = {}

@@ -193,6 +193,23 @@ local function getRowSharedSpec(details, verifiedUnit)
   return specName:GetSharedSpec(name, details.PlayerClass, gender)
 end
 
+local function refreshSpecPower(playerButton, spec)
+  local power = playerButton.Power
+  local class = playerButton.PlayerDetails.PlayerClass
+  if not power.Enabled or issecretvalue(class) then
+    return
+  end
+
+  local specs = Data.Classes[class]
+  local specData = IsForever and specName:GetForeverSpecData(class, spec) or (specs and specs[spec])
+  if specData then
+    power:RefreshSpecPower(specData)
+    if specData.roleID and power.config.OnlyShowForHealers then
+      power:ApplyRoleHeight(specData.roleID)
+    end
+  end
+end
+
 local function refreshSpecDisplay(playerButton, spec)
   if playerButton.Role.Enabled then
     playerButton.Role:ApplyAllSettings()
@@ -200,14 +217,7 @@ local function refreshSpecDisplay(playerButton, spec)
   if playerButton.SpecClassPriority.Enabled then
     playerButton.SpecClassPriority:UpdateSpecIcon()
   end
-  local power = playerButton.Power
-  if isMopClassic and power.Enabled and power.config.OnlyShowForHealers then
-    local specs = Data.Classes[playerButton.PlayerDetails.PlayerClass]
-    local specData = specs and specs[spec]
-    if specData then
-      power:ApplyRoleHeight(specData.roleID)
-    end
-  end
+  refreshSpecPower(playerButton, spec)
 end
 
 local function receiveSharedSpec(specID, _, _, playerName)
@@ -535,6 +545,8 @@ local function receiveFriendlyInspection(guid)
     playerButton.SpecName:SetSpec()
     if isMopClassic then
       refreshSpecDisplay(playerButton, friendlySpecs[guid])
+    else
+      refreshSpecPower(playerButton, friendlySpecs[guid])
     end
   elseif inspectQueue[guid] then
     inspectQueue[guid].nextAttempt = GetTime() + 3
