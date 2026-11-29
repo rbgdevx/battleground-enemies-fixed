@@ -86,9 +86,11 @@ end
 -- non-existent arena3/4 in flag BGs) and explicit map-type intent.
 local function IsFlagBG(mapId)
   return mapId == 92 -- Warsong Gulch (MoP Classic)
+    or mapId == 1460 -- Warsong Gulch (Era, Anniversary, Forever)
     or mapId == 206 -- Twin Peaks
     or mapId == 1339 -- Warsong Gulch
     or mapId == 112 -- Eye of the Storm
+    or mapId == 1956 -- Eye of the Storm (Anniversary)
     or mapId == 397 -- Eye of the Storm RBG
     or mapId == 2345 -- Deephaul Ravine
 end
@@ -642,7 +644,7 @@ local function HandleObjectiveChatMessage(msg)
   if msg:find("The flag has been reset") then
     local states = BattleGroundEnemies:GetActiveStates()
     local mapId = states and states.currentMapId
-    if mapId == 2345 or mapId == 112 or mapId == 397 then
+    if mapId == 2345 or mapId == 112 or mapId == 397 or mapId == 1956 then
       ClearAllChatFlagCarriers()
     end
     return
@@ -1687,8 +1689,10 @@ function objectiveAndRespawn:AttachToPlayerButton(playerButton)
     if
       states.currentMapId == 206
       or states.currentMapId == 92
+      or states.currentMapId == 1460
       or states.currentMapId == 1339
       or states.currentMapId == 112
+      or states.currentMapId == 1956
       or states.currentMapId == 397
       or states.currentMapId == 2345
     then

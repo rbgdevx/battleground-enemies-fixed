@@ -360,8 +360,15 @@ if UsesCombatLogDR then
     end
   end
 
+  local function hasEnabledDR(mainframe)
+    return mainframe:ShouldBeEnabled() and mainframe.playerCountConfig.ButtonModules.DRTracking.Enabled
+  end
+
   local function dispatchCombatLog(addon)
     if not addon.enabled or addon:IsTestmodeActive() then
+      return
+    end
+    if not (hasEnabledDR(addon.Enemies) or hasEnabledDR(addon.Allies)) then
       return
     end
     local _, event, _, _, _, sourceFlags, _, guid, name, _, _, spellID, _, _, auraType = CombatLogGetCurrentEventInfo()
