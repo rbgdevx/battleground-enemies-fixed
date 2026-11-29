@@ -89,8 +89,13 @@ local function updateLivePower(bar, playerButton, unitID, skipColor)
     return false
   end
 
+  local powerPercent = UnitPowerPercent(unitID, powerType)
+  if not powerPercent then
+    return false
+  end
+
   -- The status bar can display a secret value directly.
-  bar:SetValue(UnitPowerPercent(unitID, powerType))
+  bar:SetValue(powerPercent)
   if not skipColor then
     setPowerColor(bar, getPowerColor(unitID, showOnRaid, powerType, powerToken, altR, altG, altB))
   end
@@ -224,9 +229,7 @@ function power:AttachToPlayerButton(playerButton)
     if self:ShouldShowInArena() then
       -- Recolor when a previously hidden bar receives a usable reading.
       local skipColor = fillOnly and wasShown and self.colorR ~= nil
-      -- Keep token failures or restricted reads inside the existing protected-call boundary.
-      local ok, hasPower = pcall(updateLivePower, self, playerButton, unitID, skipColor)
-      visible = ok and hasPower
+      visible = updateLivePower(self, playerButton, unitID, skipColor)
     end
     if wasShown ~= visible then
       self:SetShown(visible)

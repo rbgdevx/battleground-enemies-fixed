@@ -15,6 +15,7 @@
 embeds.xml
 libs\LibSpecialization\LibSpecialization.lua [AllowLoadGameType camelot, mists]
 #@end-no-lib-strip@
+libs\DRList-1.0\DRList-1.0.xml [AllowLoadGameType mists]
 
 Locales.lua
 
@@ -43,7 +44,6 @@ Modules\TargetIndicatorNumeric.lua
 Modules\TargetIndicatorSymbolic.lua
 Modules\CombatIndicator.lua
 Modules\Trinket.lua
-libs\DRList-1.0\DRList-1.0.xml [AllowLoadGameType mists]
 Modules\DR.lua
 
 ProfileOptions.lua

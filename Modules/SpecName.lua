@@ -11,7 +11,7 @@ local GetArenaOpponentIndex = BattleGroundEnemies.GetArenaOpponentIndex
 local IsRetail = WOW_PROJECT_ID == WOW_PROJECT_MAINLINE
 local isMopClassic = WOW_PROJECT_ID == WOW_PROJECT_MISTS_CLASSIC
 local LibSpec = (IsForever or isMopClassic) and LibStub("LibSpecialization", true)
-local GetGroupDisplayInfoByTreeID = IsForever and C_Traits.GetGroupDisplayInfoByTreeID
+local GetGroupDisplayInfoByTreeID = C_Traits.GetGroupDisplayInfoByTreeID
 local IsInInstance = IsInInstance
 local CanonicalName = BattleGroundEnemies.CanonicalName
 local GetCanonicalUnitName = BattleGroundEnemies.GetCanonicalUnitName
@@ -29,7 +29,7 @@ local NotifyInspect = NotifyInspect
 local ClearInspectPlayer = ClearInspectPlayer
 local UnitGUID = UnitGUID
 local UnitSex = UnitSex
-local UnitSexBase = isMopClassic and UnitSexBase
+local UnitSexBase = UnitSexBase
 local GetTime = GetTime
 local InCombatLockdown = InCombatLockdown
 local issecretvalue = issecretvalue
