@@ -1,6 +1,6 @@
-## Interface: 120105, 16001, 50504
+## Interface: 120105, 16001, 50504, 11509, 20506
 ## Title: BattleGroundEnemiesFixed
-## Version: 12.1.5.10
+## Version: 12.1.5.11
 ## Author: RBGDEV
 ## Category: RBGDEV
 ## Notes: Credit to BattleGroundEnemies for the original code, author: Bullsei
@@ -14,7 +14,7 @@
 #@no-lib-strip@
 embeds.xml
 libs\LibSpecialization\LibSpecialization.lua [AllowLoadGameType camelot, mists]
-libs\DRList-1.0\DRList-1.0.xml [AllowLoadGameType mists]
+libs\DRList-1.0\DRList-1.0.xml [AllowLoadGameType mists, vanilla, tbc]
 #@end-no-lib-strip@
 
 Locales.lua

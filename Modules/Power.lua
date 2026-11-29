@@ -9,7 +9,9 @@ local GetActiveMatchState = C_PvP.GetActiveMatchState
 local PvPMatchState = Enum.PvPMatchState
 local IsRetail = WOW_PROJECT_ID == WOW_PROJECT_MAINLINE
 local isMopClassic = WOW_PROJECT_ID == WOW_PROJECT_MISTS_CLASSIC
-local ArenaUnitExists = (IsRetail or isMopClassic) and ArenaUtil.UnitExists
+local UsesClassicArenaUnits = isMopClassic or Data.IsBurningCrusade
+local SupportsArena = Data.SupportsArena
+local ArenaUnitExists = SupportsArena and ArenaUtil.UnitExists
 local After = C_Timer.After
 
 local PowerBarColor = PowerBarColor
@@ -199,7 +201,7 @@ local function refreshArenaPowerVisibility(unitID)
   end
 end
 
-if IsRetail or isMopClassic then
+if SupportsArena then
   power:RegisterEvent("ARENA_OPPONENT_UPDATE")
   power:SetScript("OnEvent", function(_, _, unitID)
     -- Let Blizzard's ArenaUtil process its unseen override before reading it.
@@ -241,7 +243,7 @@ function power:AttachToPlayerButton(playerButton)
 
   function playerButton.Power:ShouldShowInArena()
     local arenaIndex = GetArenaOpponentIndex(playerButton)
-    if isMopClassic and arenaIndex then
+    if UsesClassicArenaUnits and arenaIndex then
       return ArenaUnitExists("arena" .. arenaIndex)
     end
     return not arenaIndex or (GetActiveMatchState() == PvPMatchState.Engaged

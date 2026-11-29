@@ -3,9 +3,9 @@ local Data = select(2, ...)
 ---@class BattleGroundEnemies
 local BattleGroundEnemies = BattleGroundEnemies
 local L = Data.L
-local isMopClassic = WOW_PROJECT_ID == WOW_PROJECT_MISTS_CLASSIC
-local DRList = isMopClassic and LibStub("DRList-1.0")
-local GetSpellTexture = isMopClassic and C_Spell.GetSpellTexture
+local UsesCombatLogDR = WOW_PROJECT_ID == WOW_PROJECT_MISTS_CLASSIC or Data.IsClassicEra or Data.IsBurningCrusade
+local DRList = UsesCombatLogDR and LibStub("DRList-1.0")
+local GetSpellTexture = UsesCombatLogDR and C_Spell.GetSpellTexture
 local CombatLogGetCurrentEventInfo = CombatLogGetCurrentEventInfo
 local GetArenaOpponentIndex = BattleGroundEnemies.GetArenaOpponentIndex
 local MyCreateFontString = BattleGroundEnemies.MyCreateFontString
@@ -22,8 +22,8 @@ local GetTime = GetTime
 -- end
 
 -- C_SpellDiminish availability (added in Midnight)
-local hasSpellDiminishAPI = not isMopClassic and C_SpellDiminish and C_SpellDiminish.GetSpellDiminishCategoryInfo
-local hasSpellDiminishEnums = not isMopClassic and Enum and Enum.SpellDiminishCategory
+local hasSpellDiminishAPI = not UsesCombatLogDR and C_SpellDiminish and C_SpellDiminish.GetSpellDiminishCategoryInfo
+local hasSpellDiminishEnums = not UsesCombatLogDR and Enum and Enum.SpellDiminishCategory
 
 -- Map Enum.SpellDiminishCategory values to stable string keys for saved variables / filtering
 local categoryEnumToKey = {}
@@ -102,28 +102,28 @@ local locTypeToDRCategory = {
   DISARM = "disarm",
 }
 
-local mopDRCategories, mopDRPreview
+local classicDRCategories, classicDRPreview
 local function getCategoryKey(category)
   return category == "incapacitate" and "incap" or category
 end
 
-if isMopClassic then
-  mopDRCategories, mopDRPreview = {}, {}
+if UsesCombatLogDR then
+  classicDRCategories, classicDRPreview = {}, {}
   for category, name in pairs(DRList:GetCategories()) do
     if category ~= "taunt" and category ~= "knockback" then
-      mopDRCategories[getCategoryKey(category)] = name
+      classicDRCategories[getCategoryKey(category)] = name
     end
   end
 
   for _, spellID in ipairs({ 118, 408, 5782, 339 }) do
     local category = DRList:GetCategoryBySpellID(spellID)
-    mopDRPreview[getCategoryKey(category)] = GetSpellTexture(spellID)
+    classicDRPreview[getCategoryKey(category)] = GetSpellTexture(spellID)
   end
 end
 
 -- Filter list values for the settings multiselect: key = category key string, value = localized name
-local filterListValues = isMopClassic and mopDRCategories or {}
-if not isMopClassic then
+local filterListValues = UsesCombatLogDR and classicDRCategories or {}
+if not UsesCombatLogDR then
   for key, info in pairs(categoryKeyToInfo) do
     filterListValues[key] = info.name
   end
@@ -246,7 +246,7 @@ local options = function(location)
         args.ShowDRCount = {
           type = "toggle",
           name = L.DrTracking_ShowDRCount,
-          desc = not isMopClassic and L.DrTracking_ShowDRCount_Desc or nil,
+          desc = not UsesCombatLogDR and L.DrTracking_ShowDRCount_Desc or nil,
           width = "full",
           order = 5,
         }
@@ -260,13 +260,13 @@ end
 -- DR state colors (2-state: Midnight rules — 2 applications then immune)
 ---------------------------------------------------------------------------
 
-local maxApplications = isMopClassic and 3 or 2
+local maxApplications = UsesCombatLogDR and 3 or 2
 local dRstates = {
   [1] = { 0, 1, 0, 1 }, -- green  (1st CC ended — next will be half duration)
   [2] = { 1, 0, 0, 1 }, -- red    (immune)
 }
 
-if isMopClassic then
+if UsesCombatLogDR then
   dRstates[3] = dRstates[2]
   dRstates[2] = { 1, 0.75, 0, 1 }
 end
@@ -325,7 +325,7 @@ local dRTracking = BattleGroundEnemies:NewButtonModule({
   options = options,
   generalOptions = generalOptions,
   events = {
-    isMopClassic and "ClassicDiminishingReturnsUpdated" or "DiminishStateUpdated",
+    UsesCombatLogDR and "ClassicDiminishingReturnsUpdated" or "DiminishStateUpdated",
     "UnitDied",
     "PeriodicUpdate",
     "OnTestmodeEnabled",
@@ -340,7 +340,7 @@ local dRTracking = BattleGroundEnemies:NewButtonModule({
 -- Frame creation & setup (ported from OG DR.lua, adapted for C_SpellDiminish)
 ---------------------------------------------------------------------------
 
-if isMopClassic then
+if UsesCombatLogDR then
   local function findPlayerButton(addon, guid, name)
     if not name or not guid or not guid:find("^Player%-") then
       return
@@ -355,7 +355,7 @@ if isMopClassic then
 
   local function dispatchCategory(button, category, spellID, event)
     local key = getCategoryKey(category)
-    if mopDRCategories[key] then
+    if classicDRCategories[key] then
       button:DispatchEvent("ClassicDiminishingReturnsUpdated", key, DRList:GetResetTime(category), spellID, event)
     end
   end
@@ -847,7 +847,7 @@ function dRTracking:AttachToPlayerButton(playerButton)
   -- LoC polling fallback — dispatched from UpdateAll() every 0.1s via PeriodicUpdate event
   ---------------------------------------------------------------------------
   function container:PeriodicUpdate(unitID)
-    if isMopClassic or unitID == "player" then
+    if UsesCombatLogDR or unitID == "player" then
       return
     end
     if (IsRetail and GetArenaOpponentIndex(playerButton)) then
@@ -917,8 +917,8 @@ function dRTracking:AttachToPlayerButton(playerButton)
   -- Test mode
   ---------------------------------------------------------------------------
   -- Only use categories that have icons (PvP-relevant ones)
-  local testIcons = isMopClassic and mopDRPreview or {}
-  if not isMopClassic then
+  local testIcons = UsesCombatLogDR and classicDRPreview or {}
+  if not UsesCombatLogDR then
     for key, info in pairs(categoryKeyToInfo) do
       testIcons[key] = info.icon
     end

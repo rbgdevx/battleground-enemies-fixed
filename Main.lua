@@ -63,12 +63,14 @@ local UnitNameSeparator = UsesSurnames and Constants.CharacterNameSeparatorConst
 
 local IsRetail = WOW_PROJECT_ID == WOW_PROJECT_MAINLINE
 local isMopClassic = WOW_PROJECT_ID == WOW_PROJECT_MISTS_CLASSIC
-local SupportsArena = IsRetail or isMopClassic
-local allTeamsFaction = not isMopClassic and -1 or nil
-local IsClassic = WOW_PROJECT_ID == WOW_PROJECT_CLASSIC
+local IsClassic = Data.IsClassicEra
+local IsBurningCrusade = Data.IsBurningCrusade
+local UsesLegacyScoreboard = isMopClassic or IsClassic or IsBurningCrusade
+local SupportsArena = Data.SupportsArena
+local allTeamsFaction = not UsesLegacyScoreboard and -1 or nil
 local IsWrath = WOW_PROJECT_ID == WOW_PROJECT_WRATH_CLASSIC
 
-local HasSpeccs = not not GetSpecialization -- Mists of Pandaria
+local HasSpecializations = not (IsClassic or IsBurningCrusade) and not not GetSpecialization
 
 local MaxLevel = GetMaxPlayerLevel()
 
@@ -201,7 +203,7 @@ end
 -- on our end via PlayerSortingByClassName, so the row order from
 -- SortBattlefieldScoreData is irrelevant to the addon.
 --
--- Use the native All tab value: nil on MoP, -1 on Mainline.
+-- Use the native All tab value: nil for the legacy scoreboard, -1 for the modern scoreboard.
 BattleGroundEnemies._scoreboardFaction = allTeamsFaction
 hooksecurefunc("SetBattlefieldScoreFaction", function(factionEnum)
   BattleGroundEnemies._scoreboardFaction = factionEnum
@@ -278,9 +280,11 @@ local bgMaxPlayerCorrections = {
 -- one degrades gracefully to 16-40 instead of blanking. A method on
 -- BattleGroundEnemies (not a file-local) so Mainframe.lua's
 -- SelectPlayerCountProfile can reach the Main.lua-local corrections table.
-if isMopClassic then
+if UsesLegacyScoreboard then
   bgMaxPlayerCorrections[489] = 10 -- Warsong Gulch
   bgMaxPlayerCorrections[529] = 15 -- Arathi Basin
+end
+if isMopClassic then
   bgMaxPlayerCorrections[968] = 10 -- Rated Eye of the Storm
 end
 
@@ -765,7 +769,7 @@ do
     for i = 1, amount do
       local name, classToken, specName
 
-      if HasSpeccs then
+      if HasSpecializations then
         local specs = Data.RolesToSpec[IsForever and "DAMAGER" or role]
         local randomSpec = specs[math_random(1, #specs)]
         classToken = randomSpec.classToken
@@ -2460,9 +2464,17 @@ end
 -- In these BGs, arena tokens are only assigned to objective carriers.
 -- IDs below are UI *map* IDs (C_Map.GetBestMapForUnit), NOT instance IDs.
 -- 417=Kotmogu, 1339=Warsong Gulch, 92=MoP Warsong, 206=Twin Peaks, 112=Eye of the Storm,
--- 397=Eye of the Storm Rated, 2345=Deephaul Ravine.
+-- 397=Eye of the Storm Rated, 2345=Deephaul Ravine. Classic: 1460=Warsong Gulch, 1956=Eye of the Storm.
 local function IsObjectiveBG(mapId)
-  return mapId == 417 or mapId == 206 or mapId == 1339 or mapId == 92 or mapId == 112 or mapId == 397 or mapId == 2345
+  return mapId == 417
+    or mapId == 206
+    or mapId == 1339
+    or mapId == 92
+    or mapId == 112
+    or mapId == 397
+    or mapId == 2345
+    or mapId == 1460
+    or mapId == 1956
 end
 
 --fires when data requested by C_PvP.RequestCrowdControlSpell(unitID) is available
@@ -2597,7 +2609,7 @@ end
 
 -- DR tracking: route C_SpellDiminish events to the correct playerButton's DRTracking container
 function BattleGroundEnemies:UNIT_SPELL_DIMINISH_CATEGORY_STATE_UPDATED(unitToken, stateInfo)
-  if not unitToken or not stateInfo then
+  if IsClassic or IsBurningCrusade or not unitToken or not stateInfo then
     return
   end
 
@@ -3060,7 +3072,7 @@ function BattleGroundEnemies:ToggleArenaFrames()
   changeVisibility(ArenaEnemyFrames, not hidden)
   changeVisibility(ArenaEnemyFramesContainer, not hidden)
   changeVisibility(CompactArenaFrame, not hidden)
-  if isMopClassic then
+  if isMopClassic or IsBurningCrusade then
     changeVisibility(ArenaPrepFrames, not (self.states.real.isInArena and hidden))
   end
 end
@@ -3299,7 +3311,7 @@ local SCORE_ROW_FIELDS = {
 }
 
 local function parseBattlefieldScore(index, result)
-  if isMopClassic then
+  if UsesLegacyScoreboard then
     local name, _, _, _, _, faction, _, raceName, className, classToken = GetBattlefieldScore(index)
     if not name then
       return
@@ -3397,7 +3409,7 @@ end
 -- talentSpec can be secret during an active match, so keep it as a pure
 -- pass-through to SpecName:SetSpec(), which renders it without evaluating it.
 function BattleGroundEnemies:UpdateFriendlyScoreboardSpecs()
-  if isMopClassic or IsForever or self.AllyFaction == nil or not self.Allies:ShouldBeEnabled() then
+  if UsesLegacyScoreboard or IsForever or self.AllyFaction == nil or not self.Allies:ShouldBeEnabled() then
     return
   end
 
@@ -3608,7 +3620,7 @@ end
 -- a match via _harvestedThisMatch (cleared on Inactive). Reads survive across
 -- sessions in db.global.PlayerHistory; pruned on PLAYER_LOGIN.
 function BattleGroundEnemies:HarvestPlayerHistory()
-  if isMopClassic then
+  if UsesLegacyScoreboard then
     return
   end
   local db = self.db and self.db.global
@@ -3930,7 +3942,7 @@ function BattleGroundEnemies:UPDATE_BATTLEFIELD_SCORE()
   -- after they close it will re-assert.
   local scoreboardShown = (PVPMatchScoreboard and PVPMatchScoreboard:IsShown())
     or (PVPMatchResults and PVPMatchResults:IsShown())
-    or (isMopClassic and WorldStateScoreFrame:IsShown())
+    or (UsesLegacyScoreboard and WorldStateScoreFrame:IsShown())
   -- Hard re-entry guard: SetBattlefieldScoreFaction fires UPDATE_BATTLEFIELD_SCORE
   -- synchronously (plus Blizzard's scoreboard UI updates may also fire UBS
   -- mid-call). Without this, we recurse infinitely:
@@ -3942,7 +3954,7 @@ function BattleGroundEnemies:UPDATE_BATTLEFIELD_SCORE()
   if not (states.isInBattleground or states.isInArena) then
     return
   end
-  if isMopClassic then
+  if UsesLegacyScoreboard then
     if not self.enabled then
       return
     end
@@ -3952,7 +3964,7 @@ function BattleGroundEnemies:UPDATE_BATTLEFIELD_SCORE()
     end
   end
 
-  if isMopClassic and scoreboardShown and self._scoreboardFaction ~= allTeamsFaction then
+  if UsesLegacyScoreboard and scoreboardShown and self._scoreboardFaction ~= allTeamsFaction then
     return
   end
   if not scoreboardShown then
@@ -3975,9 +3987,9 @@ function BattleGroundEnemies:UPDATE_BATTLEFIELD_SCORE()
   -- is missing this tick gets status=2 (untouched) and is removed.
 
   -- Validate the player's match team when scoreboard data arrives. Retail and
-  -- Forever check the player's row against known teammates. MoP compares the
+  -- Forever check the player's row against known teammates. The legacy scoreboard checks the
   -- player's row with GetBattlefieldArenaFaction().
-  if isMopClassic and self.AllyFaction == nil then
+  if UsesLegacyScoreboard and self.AllyFaction == nil then
     local faction = GetBattlefieldArenaFaction()
     for index = 1, GetNumBattlefieldScores() do
       local name, _, _, _, _, rowFaction = GetBattlefieldScore(index)
@@ -3989,7 +4001,7 @@ function BattleGroundEnemies:UPDATE_BATTLEFIELD_SCORE()
       end
     end
   end
-  if not isMopClassic and self.AllyFaction == nil then
+  if not UsesLegacyScoreboard and self.AllyFaction == nil then
     local ok, myInfo = pcall(C_PvP.GetScoreInfoByPlayerGuid, UnitGUID("player"))
     -- myInfo.name is documented as NeverSecret but in practice has been
     -- observed flagged as secret while the addon's execution is tainted.
