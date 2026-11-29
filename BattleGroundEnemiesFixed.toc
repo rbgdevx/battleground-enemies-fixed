@@ -14,8 +14,8 @@
 #@no-lib-strip@
 embeds.xml
 libs\LibSpecialization\LibSpecialization.lua [AllowLoadGameType camelot, mists]
-#@end-no-lib-strip@
 libs\DRList-1.0\DRList-1.0.xml [AllowLoadGameType mists]
+#@end-no-lib-strip@
 
 Locales.lua
 
