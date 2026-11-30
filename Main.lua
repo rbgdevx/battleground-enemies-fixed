@@ -3056,6 +3056,34 @@ local function changeVisibility(frame, visible)
   end
 end
 
+local hiddenPartyFrameParent
+
+local function setBlizzardPartyFramesHidden(hidden)
+  local frame = PartyFrame
+  if not frame then
+    return
+  end
+
+  local parent = frame:GetParent()
+  local state = blizzardFrameVisibility[frame]
+  if hidden then
+    if not hiddenPartyFrameParent then
+      hiddenPartyFrameParent = CreateFrame("Frame", nil, UIParent)
+      hiddenPartyFrameParent:SetAllPoints(UIParent)
+      hiddenPartyFrameParent:Hide()
+    end
+    if parent ~= hiddenPartyFrameParent then
+      blizzardFrameVisibility[frame] = { parent = parent }
+      frame:SetParent(hiddenPartyFrameParent)
+    end
+  elseif state then
+    if parent == hiddenPartyFrameParent then
+      frame:SetParent(state.parent)
+    end
+    blizzardFrameVisibility[frame] = nil
+  end
+end
+
 local function shouldHideBlizzardFrames(states, profile, arenaKey, battlegroundKey)
   return (SupportsArena and states.isInArena and profile[arenaKey])
     or (states.isInBattleground and profile[battlegroundKey])
@@ -3089,12 +3117,10 @@ function BattleGroundEnemies:ToggleRaidFrames()
     "DisableRaidFramesInArena",
     "DisableRaidFramesInBattleground"
   )
-  -- Retail uses both compact raid-style party frames and the normal party
-  -- frame. raidOptionIsShown no longer controls these surfaces.
   changeVisibility(CompactRaidFrameContainer, not hidden)
   changeVisibility(CompactRaidFrameManager, not hidden)
-  changeVisibility(CompactPartyFrame, not hidden)
-  changeVisibility(PartyFrame, not hidden)
+  -- CompactPartyFrame is a child of PartyFrame. Hide both without shrinking their layout.
+  setBlizzardPartyFramesHidden(hidden)
 end
 
 local hookedFrameGenerators = {}

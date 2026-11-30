@@ -1,4 +1,4 @@
-## Interface: 120105, 16001, 50504, 11509, 20506
+## Interface: 120105, 16001, 50504, 20506, 11509
 ## Title: BattleGroundEnemiesFixed
 ## Version: 12.1.5.11
 ## Author: RBGDEV
