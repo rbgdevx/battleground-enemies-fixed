@@ -54,6 +54,8 @@ local C_Spell = C_Spell
 local isMopClassic = WOW_PROJECT_ID == WOW_PROJECT_MISTS_CLASSIC
 local isRetail = WOW_PROJECT_ID == WOW_PROJECT_MAINLINE
 local IsForever = Data.IsForever
+local IsBurningCrusade = Data.IsBurningCrusade
+local IsClassicEra = Data.IsClassicEra
 local issecretvalue = issecretvalue
 
 --lua
@@ -509,6 +511,17 @@ function BattleGroundEnemies:CreatePlayerButton(mainframe, num)
     if not self.PlayerDetails then
       return
     end
+    if IsBurningCrusade then
+      local _, icon, role = BattleGroundEnemies.ButtonModules.SpecName:GetBurningCrusadeArenaSpec(self)
+      if icon then
+        return { specIcon = icon, roleID = role }
+      end
+      return
+    end
+    if IsClassicEra then
+      return
+    end
+
     local class = self.PlayerDetails.PlayerClass
     local spec = self.PlayerDetails.PlayerSpecName
     if class and not (issecretvalue and issecretvalue(class)) and (isMopClassic or IsForever) then
@@ -577,7 +590,7 @@ function BattleGroundEnemies:CreatePlayerButton(mainframe, num)
   -- Returns true if the API returned real data, false otherwise.
   -- GetArenaCrowdControlDuration supplies the DurationObject without millisecond arithmetic.
   function playerButton:UpdateCrowdControlCooldown(unitID)
-    -- MoP Classic includes the trinket item ID as its second return value.
+    -- MoP Classic and Burning Crusade Anniversary expose the native item ID.
     local spellId, itemID = C_PvP.GetArenaCrowdControlInfo(unitID)
     -- Get duration as a LuaDurationObject — no secret value arithmetic needed
     local durationObj = C_PvP.GetArenaCrowdControlDuration and C_PvP.GetArenaCrowdControlDuration(unitID)
@@ -587,7 +600,7 @@ function BattleGroundEnemies:CreatePlayerButton(mainframe, num)
     end
 
     self.Trinket:ResetFakeCooldown()
-    self.Trinket:DisplayTrinket(spellId, isMopClassic and itemID or nil)
+    self.Trinket:DisplayTrinket(spellId, (isMopClassic or IsBurningCrusade) and itemID or nil)
 
     if durationObj then
       -- Arena discovery owns icon visibility; a ready cooldown clears only the swipe.

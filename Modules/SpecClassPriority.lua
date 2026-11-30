@@ -3,6 +3,7 @@ local Data = select(2, ...)
 ---@class BattleGroundEnemies
 local BattleGroundEnemies = BattleGroundEnemies
 local L = Data.L
+local IsClassicEra = Data.IsClassicEra
 local CreateFrame = CreateFrame
 local GetSpellTexture = C_Spell and C_Spell.GetSpellTexture or GetSpellTexture
 local GetClassAtlas = GetClassAtlas
@@ -45,6 +46,7 @@ local generalOptions = function(location)
       type = "toggle",
       name = L.ShowSpecIfExists,
       desc = L.ShowSpecIfExists_Desc,
+      disabled = IsClassicEra,
       width = "full",
       order = 1,
     },

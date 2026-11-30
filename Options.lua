@@ -2,7 +2,9 @@
 local AddonName = ...
 ---@class Data
 local Data = select(2, ...)
-local SupportsArena = WOW_PROJECT_ID == WOW_PROJECT_MAINLINE or WOW_PROJECT_ID == WOW_PROJECT_MISTS_CLASSIC
+local SupportsArena = Data.SupportsArena
+local IsBurningCrusade = Data.IsBurningCrusade
+local HasBattlegroundDR = Data.IsClassicEra or Data.IsBurningCrusade
 local CreateProfileOptions = Data.CreateProfileOptions
 local print = Data.print
 local GetAddOnMetadata = C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
@@ -786,10 +788,11 @@ function BattleGroundEnemies:AddModulesSettings(location, playerCountConfigDefau
 
     local hiddenForAllies = playerType == "Allies" and moduleName == "DRTracking"
     if not hiddenForAllies and condidtionFunc(moduleFrame) and not moduleFrame.flags.HiddenFromPerPlayerCountUI then
-      -- DR Tracking and Trinket are only useful in arena (1-5 players)
-      local disabledInBracket = (moduleName == "DRTracking" or moduleName == "Trinket")
-        and location.minPlayerCount
-        and location.minPlayerCount > 5
+      local opponentSpecModule = IsBurningCrusade and moduleName == "SpecName"
+      local arenaModule = moduleName == "Trinket"
+        or (moduleName == "DRTracking" and not HasBattlegroundDR)
+        or opponentSpecModule
+      local disabledInBracket = arenaModule and location.minPlayerCount and location.minPlayerCount > 5
 
       temp[moduleName] = {
         type = "group",
@@ -802,7 +805,9 @@ function BattleGroundEnemies:AddModulesSettings(location, playerCountConfigDefau
           return Data.SetOption(locationn, option, ...)
         end,
         disabled = function()
-          return disabledInBracket or not BattleGroundEnemies:IsModuleEnabledOnThisExpansion(moduleName, playerType)
+          return disabledInBracket
+            or (opponentSpecModule and playerType == "Allies")
+            or not BattleGroundEnemies:IsModuleEnabledOnThisExpansion(moduleName, playerType)
         end,
         childGroups = "tab",
         args = {

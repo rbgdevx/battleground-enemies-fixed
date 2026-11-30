@@ -86,9 +86,11 @@ end
 -- non-existent arena3/4 in flag BGs) and explicit map-type intent.
 local function IsFlagBG(mapId)
   return mapId == 92 -- Warsong Gulch (MoP Classic)
+    or mapId == 1460 -- Warsong Gulch (Era, Anniversary, Forever)
     or mapId == 206 -- Twin Peaks
     or mapId == 1339 -- Warsong Gulch
     or mapId == 112 -- Eye of the Storm
+    or mapId == 1956 -- Eye of the Storm (Anniversary)
     or mapId == 397 -- Eye of the Storm RBG
     or mapId == 2345 -- Deephaul Ravine
 end
@@ -642,7 +644,7 @@ local function HandleObjectiveChatMessage(msg)
   if msg:find("The flag has been reset") then
     local states = BattleGroundEnemies:GetActiveStates()
     local mapId = states and states.currentMapId
-    if mapId == 2345 or mapId == 112 or mapId == 397 then
+    if mapId == 2345 or mapId == 112 or mapId == 397 or mapId == 1956 then
       ClearAllChatFlagCarriers()
     end
     return
@@ -1687,8 +1689,10 @@ function objectiveAndRespawn:AttachToPlayerButton(playerButton)
     if
       states.currentMapId == 206
       or states.currentMapId == 92
+      or states.currentMapId == 1460
       or states.currentMapId == 1339
       or states.currentMapId == 112
+      or states.currentMapId == 1956
       or states.currentMapId == 397
       or states.currentMapId == 2345
     then
@@ -1771,10 +1775,10 @@ function objectiveAndRespawn:AttachToPlayerButton(playerButton)
   -- BG. The ghost icon shows no number. Real-match painting is slot-keyed
   -- (PaintStackSlot only touches arena-bound buttons), so it never collides with
   -- these test buttons.
-  local testObjectiveSpells = { 156618, 156621, 8326, 121164 } -- Horde flag, Alliance flag, Ghost, Kotmogu orb (Blue)
+  local testObjectiveSpells = { 23333, 23335, 8326, 121164 } -- Horde flag, Alliance flag, Ghost, Kotmogu orb (Blue)
   local testObjectiveStackText = {
-    [156618] = "15", -- Horde flag → bare stack count
-    [156621] = "15", -- Alliance flag → bare stack count
+    [23333] = "15", -- Horde flag → bare stack count
+    [23335] = "15", -- Alliance flag → bare stack count
     [121164] = "60%", -- Kotmogu orb → damage-taken increase %
   }
 
@@ -1800,26 +1804,27 @@ function objectiveAndRespawn:AttachToPlayerButton(playerButton)
     self:Reset()
     -- Randomly show an objective or respawn, or leave hidden.
     local roll = math.random(1, 5)
-    if roll <= 2 then
-      -- Show a flag/objective icon, previewing its stack-text format.
-      local spellId = testObjectiveSpells[math.random(1, #testObjectiveSpells)]
-      self.Icon:SetTexture(GetSpellTexture(spellId))
-      self:Show()
+    if roll >= 4 then
+      return
+    end
+
+    local spellId = roll == 3 and 8326 or testObjectiveSpells[math.random(1, #testObjectiveSpells)]
+    local texture = GetSpellTexture(spellId)
+    if not texture or not self.Icon:SetTexture(texture) then
+      return
+    end
+    self:Show()
+
+    if roll == 3 then
+      self.ActiveRespawnTimer = true
+      self.Cooldown:SetCooldownDuration(16)
+    else
       local sample = testObjectiveStackText[spellId]
       if sample then
-        -- OG shownValue convention, same as PaintStackSlot.
         self.AuraText:SetText(sample)
         self.shownValue = sample
       end
-    elseif roll == 3 then
-      -- Simulate death with respawn timer (Reset() already cleared the stack
-      -- text, mirroring the real frame:UnitDied HideText() before the ghost).
-      self.Icon:SetTexture(GetSpellTexture(8326))
-      self:Show()
-      self.ActiveRespawnTimer = true
-      self.Cooldown:SetCooldownDuration(16)
     end
-    -- roll >= 4: stay reset (no objective shown this tick).
   end
 
   playerButton.ObjectiveAndRespawn = frame

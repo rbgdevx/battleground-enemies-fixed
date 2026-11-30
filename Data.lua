@@ -22,6 +22,11 @@ local GetSpecializationInfoForClassID = GetSpecializationInfoForClassID
 -- local GetSpellTexture = C_Spell and C_Spell.GetSpellTexture or GetSpellTexture
 
 Data.IsForever = WOW_PROJECT_ID == WOW_PROJECT_CAMELOT
+Data.IsClassicEra = WOW_PROJECT_ID == WOW_PROJECT_CLASSIC
+Data.IsBurningCrusade = WOW_PROJECT_ID == WOW_PROJECT_BURNING_CRUSADE_CLASSIC
+Data.SupportsArena = WOW_PROJECT_ID == WOW_PROJECT_MAINLINE
+  or WOW_PROJECT_ID == WOW_PROJECT_MISTS_CLASSIC
+  or Data.IsBurningCrusade
 
 local IsRetail = WOW_PROJECT_ID == WOW_PROJECT_MAINLINE
 local isMopClassic = WOW_PROJECT_ID == WOW_PROJECT_MISTS_CLASSIC
@@ -503,7 +508,7 @@ do
     [252] = "RUNIC_POWER", --Unholy
     --Demon Hunter
     [577] = "FURY", --Havoc
-    [581] = "PAIN", --Vengeance
+    [581] = "FURY", --Vengeance
     --Druid
     [102] = isMopClassic and "MANA" or "LUNAR_POWER", --Balance
     [103] = "ENERGY", --Feral Combat
@@ -539,7 +544,7 @@ do
     [261] = "ENERGY", --Subtlety
     --Shaman,
     [262] = isMopClassic and "MANA" or "MAELSTROM", --Elemental
-    [263] = isMopClassic and "MANA" or "MAELSTROM", --Enhancement
+    [263] = "MANA", --Enhancement
     [264] = "MANA", --Restoration
     --Warlock
     [265] = "MANA", --Affliction
@@ -554,7 +559,7 @@ do
   local ClassRessources = { --used for TBCC
     WARRIOR = "RAGE",
     PALADIN = "MANA",
-    HUNTER = "MANA",
+    HUNTER = (IsRetail or isMopClassic) and "FOCUS" or "MANA",
     ROGUE = "ENERGY",
     PRIEST = "MANA",
     SHAMAN = "MANA",
@@ -567,12 +572,17 @@ do
     EVOKER = "MANA",
   }
 
+  local hasSpecializations = not (Data.IsClassicEra or Data.IsBurningCrusade)
+    and GetNumSpecializationsForClassID
+    and GetSpecializationInfoByID
+    and GetSpecialization
+
   for classID = 1, GetNumClasses() do --example classes[EnglishClass][SpecName].
     local _, classToken = GetClassInfo(classID)
     if classToken then
       Data.Classes[classToken] = { Ressource = ClassRessources[classToken] } -- for Classic, TBCC Wrath, and any other expansions without specs and some brawls
 
-      if GetNumSpecializationsForClassID and GetSpecializationInfoByID and GetSpecialization then --HasSpeccs
+      if hasSpecializations then
         for i = 1, GetNumSpecializationsForClassID(classID) do
           local specID, maleSpecName, _, icon, role = GetSpecializationInfoForClassID(classID, i, 2) -- male version
 

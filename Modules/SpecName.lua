@@ -5,6 +5,8 @@ local Data = select(2, ...)
 
 local L = Data.L
 local IsForever = Data.IsForever
+local IsClassicEra = Data.IsClassicEra
+local IsBurningCrusade = Data.IsBurningCrusade
 local LSM = LibStub("LibSharedMedia-3.0")
 local UpdateArenaOpponentSpecDisplay = UnitFrameUtil and UnitFrameUtil.UpdateArenaOpponentSpecDisplay
 local GetArenaOpponentIndex = BattleGroundEnemies.GetArenaOpponentIndex
@@ -94,7 +96,7 @@ local specName = BattleGroundEnemies:NewButtonModule({
   localizedModuleName = L.SpecName,
   defaultSettings = defaultSettings,
   options = options,
-  enabledInThisExpansion = not IsForever or not not LibSpec,
+  enabledInThisExpansion = not IsClassicEra and (not IsForever or not not LibSpec),
   alliesOnly = IsForever,
   attachSettingsToButton = false,
   events = { "ArenaOpponentShown", "ArenaOpponentHidden" },
@@ -191,6 +193,23 @@ local function getRowSharedSpec(details, verifiedUnit)
   return specName:GetSharedSpec(name, details.PlayerClass, gender)
 end
 
+local function refreshSpecPower(playerButton, spec)
+  local power = playerButton.Power
+  local class = playerButton.PlayerDetails.PlayerClass
+  if not power.Enabled or issecretvalue(class) then
+    return
+  end
+
+  local specs = Data.Classes[class]
+  local specData = IsForever and specName:GetForeverSpecData(class, spec) or (specs and specs[spec])
+  if specData then
+    power:RefreshSpecPower(specData)
+    if specData.roleID and power.config.OnlyShowForHealers then
+      power:ApplyRoleHeight(specData.roleID)
+    end
+  end
+end
+
 local function refreshSpecDisplay(playerButton, spec)
   if playerButton.Role.Enabled then
     playerButton.Role:ApplyAllSettings()
@@ -198,14 +217,7 @@ local function refreshSpecDisplay(playerButton, spec)
   if playerButton.SpecClassPriority.Enabled then
     playerButton.SpecClassPriority:UpdateSpecIcon()
   end
-  local power = playerButton.Power
-  if isMopClassic and power.Enabled and power.config.OnlyShowForHealers then
-    local specs = Data.Classes[playerButton.PlayerDetails.PlayerClass]
-    local specData = specs and specs[spec]
-    if specData then
-      power:ApplyRoleHeight(specData.roleID)
-    end
-  end
+  refreshSpecPower(playerButton, spec)
 end
 
 local function receiveSharedSpec(specID, _, _, playerName)
@@ -433,6 +445,17 @@ local function getScoreboardSpec(playerButton)
   end
 end
 
+function specName:GetBurningCrusadeArenaSpec(playerButton)
+  local arenaIndex = GetArenaOpponentIndex(playerButton)
+  if arenaIndex then
+    local specID, gender = GetArenaOpponentSpec(arenaIndex)
+    if specID and specID > 0 then
+      local _, name, _, icon, role = GetSpecializationInfoByID(specID, gender)
+      return name, icon, role
+    end
+  end
+end
+
 -- MoP and Forever share the same live source order for text and icons.
 function specName:GetCurrentSpec(playerButton)
   local details = playerButton.PlayerDetails
@@ -522,6 +545,8 @@ local function receiveFriendlyInspection(guid)
     playerButton.SpecName:SetSpec()
     if isMopClassic then
       refreshSpecDisplay(playerButton, friendlySpecs[guid])
+    else
+      refreshSpecPower(playerButton, friendlySpecs[guid])
     end
   elseif inspectQueue[guid] then
     inspectQueue[guid].nextAttempt = GetTime() + 3
@@ -590,6 +615,9 @@ end
 -- height) both call it and stay in lockstep — otherwise taller buttons overlap.
 local measureFontString
 function BattleGroundEnemies:GetSpecNameReservedHeight(playerCountConfig, playerType, playerButton)
+  if IsBurningCrusade and (not self.states.real.isInArena or playerType == self.consts.PlayerTypes.Allies) then
+    return 0
+  end
   if not playerCountConfig then
     return 0
   end
@@ -664,6 +692,11 @@ function specName:AttachToPlayerButton(playerButton)
     end
 
     if setFriendlyArenaSpec(self, playerButton) then
+      return
+    end
+
+    if IsBurningCrusade then
+      self.fs:SetText(specName:GetBurningCrusadeArenaSpec(playerButton) or "")
       return
     end
 
