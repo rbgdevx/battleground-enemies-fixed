@@ -12,59 +12,111 @@ local isMopClassic = WOW_PROJECT_ID == WOW_PROJECT_MISTS_CLASSIC
 local ArenaUnitExists = (IsRetail or isMopClassic) and ArenaUtil.UnitExists
 local After = C_Timer.After
 
-local PowerBarColor = PowerBarColor --table
+local PowerBarColor = PowerBarColor
+local AlternatePower = Enum.PowerType.Alternate
+local GetBoundArenaOpponent = BattleGroundEnemies.GetBoundArenaOpponent
+local GetCanonicalUnitName = BattleGroundEnemies.GetCanonicalUnitName
+local GetUnitPowerBarInfo = GetUnitPowerBarInfo
+local UnitInParty = UnitInParty
+local UnitInRaid = UnitInRaid
+local UnitIsConnected = UnitIsConnected
 local UnitPowerPercent = UnitPowerPercent
 local UnitPowerType = UnitPowerType
+local issecretvalue = issecretvalue
 local math_random = math.random
 
--- Resources that passively regenerate to full out of combat
-local fullByDefault = {
+local previewFullPower = {
   MANA = true,
   ENERGY = true,
   FOCUS = true,
 }
 
--- Module-level Power update implementation. Lifted out of the per-call
--- pcall(function() ... end) that used to live inside UpdatePower, so it is
--- not allocated as a fresh closure on every UNIT_POWER_FREQUENT event
--- (200-600/s in epic BG combat = that many closures/s of pure garbage).
--- Called via pcall(powerUpdateImpl, self, unitID, powerToken) so secret-
--- value crashes still can't propagate. Reassigning the powerToken param
--- locally is harmless — the old closure did the same to its captured
--- upvalue and never propagated it back either.
-local function powerUpdateImpl(self, unitID, powerToken)
-  if unitID then
-    local powerType
-    if not powerToken then
-      powerType, powerToken = UnitPowerType(unitID)
-    else
-      powerType = UnitPowerType(unitID)
-    end
+local function isPowerUnit(playerButton, unitID)
+  local arenaButton = GetBoundArenaOpponent(BattleGroundEnemies, unitID)
+  if arenaButton then
+    return arenaButton == playerButton
+  end
 
-    if powerToken then
-      self:CheckForNewPowerColor(powerToken)
-    end
+  local details = playerButton.PlayerDetails
+  local name = details and GetCanonicalUnitName(BattleGroundEnemies, unitID)
+  return name and name == details.PlayerName
+end
 
-    -- Keep the fixed 0–1 range; pass the possibly secret fraction directly through.
-    local percent = UnitPowerPercent(unitID, powerType)
-    if not percent then
-      return
-    end
-    self:SetValue(percent)
-  else
-    if BattleGroundEnemies.states.testmodeActive then
-      self:SetValue(math_random(0, 100) / 100)
-    else
-      -- No unitID: reset to presumptive value based on resource type
-      if self.powerToken and fullByDefault[self.powerToken] then
-        self:SetMinMaxValues(0, 1)
-        self:SetValue(1)
-      else
-        self:SetMinMaxValues(0, 1)
-        self:SetValue(0)
-      end
+-- Match Blizzard's compact-frame colors for the displayed power.
+local function getPowerColor(unitID, showOnRaid, powerType, powerToken, altR, altG, altB)
+  if not UnitIsConnected(unitID) then
+    return 0.5, 0.5, 0.5
+  end
+  if showOnRaid then
+    return 0.7, 0.7, 0.6
+  end
+
+  local color = PowerBarColor[powerToken]
+  if not color and not altR then
+    color = PowerBarColor[powerType] or PowerBarColor.MANA
+  end
+  if color then
+    return color.r, color.g, color.b
+  end
+  return altR, altG, altB
+end
+
+local function setPowerColor(bar, r, g, b)
+  if r ~= bar.colorR or g ~= bar.colorG or b ~= bar.colorB then
+    bar:SetStatusBarColor(r, g, b)
+    bar.colorR, bar.colorG, bar.colorB = r, g, b
+  end
+end
+
+local function updateLivePower(bar, playerButton, unitID, skipColor)
+  if not unitID or not isPowerUnit(playerButton, unitID) then
+    return false
+  end
+
+  local barInfo = GetUnitPowerBarInfo(unitID)
+  local showOnRaid = barInfo and barInfo.showOnRaid
+  local powerType, powerToken, altR, altG, altB
+  if showOnRaid then
+    local raidIndex = UnitInRaid(unitID)
+    if UnitInParty(unitID) or (not (issecretvalue and issecretvalue(raidIndex)) and raidIndex) then
+      powerType = AlternatePower
     end
   end
+  if not powerType then
+    powerType, powerToken, altR, altG, altB = UnitPowerType(unitID)
+  end
+  if not powerType then
+    return false
+  end
+
+  local powerPercent = UnitPowerPercent(unitID, powerType)
+  if not powerPercent then
+    return false
+  end
+
+  -- The status bar can display a secret value directly.
+  bar:SetValue(powerPercent)
+  if not skipColor then
+    setPowerColor(bar, getPowerColor(unitID, showOnRaid, powerType, powerToken, altR, altG, altB))
+  end
+  return true
+end
+
+local function applyPreviewPower(bar, details, specData)
+  local preset = specData or (details and Data.Classes[details.PlayerClass])
+  if not specData and preset then
+    local spec = details.PlayerSpecName
+    if not (issecretvalue and issecretvalue(spec)) and spec then
+      preset = preset[spec]
+    end
+  end
+  local powerToken = preset and preset.Ressource
+  local color = PowerBarColor[powerToken]
+  if color then
+    setPowerColor(bar, color.r, color.g, color.b)
+  end
+  bar:SetValue(previewFullPower[powerToken] and 1 or 0)
+  bar:Show()
 end
 
 local generalDefaults = {
@@ -166,48 +218,26 @@ function power:AttachToPlayerButton(playerButton)
   playerButton.Power.Background:SetAllPoints()
   playerButton.Power.Background:SetTexture("Interface/Buttons/WHITE8X8")
 
-  function playerButton.Power:CheckForNewPowerColor(powerToken)
-    if not powerToken then
-      return
-    end
-    -- If we already have a class-confirmed power token, don't let scan results
-    -- override it (a stale unit token can feed us the wrong unit's power type)
-    if self.classConfirmedToken then
+  function playerButton.Power:UpdatePower(unitID, fillOnly)
+    if BattleGroundEnemies.states.testmodeActive then
+      self:SetValue(math_random(0, 100) / 100)
       return
     end
 
-    if self.powerToken ~= powerToken then
-      local color = PowerBarColor[powerToken]
-      if color then
-        self:SetStatusBarColor(color.r, color.g, color.b)
-        self.powerToken = powerToken
-      end
+    local wasShown = self:IsShown()
+    local visible = false
+    if self:ShouldShowInArena() then
+      -- Recolor when a previously hidden bar receives a usable reading.
+      local skipColor = fillOnly and wasShown and self.colorR ~= nil
+      visible = updateLivePower(self, playerButton, unitID, skipColor)
+    end
+    if wasShown ~= visible then
+      self:SetShown(visible)
+      playerButton:UpdateHealthBarLayout()
     end
   end
 
-  function playerButton.Power:UnitIdUpdate(unitID)
-    if unitID then
-      -- 12.0.7: UnitPowerType no longer errors on restricted/compound tokens (it
-      -- returns nil), so the old `pcall ... if not ok then return` error-gate is
-      -- now dead. Gate on a missing power type instead — preserving the original
-      -- "skip compound tokens" behavior. powerToken (powerTypeToken) carries no
-      -- secret flag, so `not powerToken` is taint-safe.
-      local _, powerToken = UnitPowerType(unitID)
-      if not powerToken then
-        return
-      end
-
-      self:CheckForNewPowerColor(powerToken)
-      self:UpdatePower(unitID)
-    end
-  end
-
-  function playerButton.Power:UpdatePower(unitID, powerToken)
-    -- pcall the module-level impl so secret-value crashes don't propagate.
-    -- Secret values are "userdata" that crash on math but work on
-    -- SetValue/SetMinMaxValues — the impl only passes them through.
-    pcall(powerUpdateImpl, self, unitID, powerToken)
-  end
+  playerButton.Power.UnitIdUpdate = playerButton.Power.UpdatePower
 
   function playerButton.Power:ShouldShowInArena()
     local arenaIndex = GetArenaOpponentIndex(playerButton)
@@ -219,7 +249,15 @@ function power:AttachToPlayerButton(playerButton)
   end
 
   function playerButton.Power:UpdateArenaVisibility()
-    self:SetShown(self:ShouldShowInArena())
+    self:UpdatePower(playerButton.unitID)
+  end
+
+  function playerButton.Power:ApplyRoleHeight(roleID)
+    if roleID == "HEALER" or not self.config.OnlyShowForHealers then
+      self:SetHeight(self.config.Height or 0.01)
+    else
+      self:SetHeight(0.01)
+    end
     playerButton:UpdateHealthBarLayout()
   end
 
@@ -227,61 +265,25 @@ function power:AttachToPlayerButton(playerButton)
     if not self.config then
       return
     end
-    self.classConfirmedToken = nil -- reset for fresh class lookup
-    -- power
     self:SetHeight(self.config.Height or 0.01)
-    self:UpdateArenaVisibility()
-
-    self:SetStatusBarTexture(LSM:Fetch("statusbar", self.config.Texture)) --self.healthBar:SetStatusBarTexture(137012)
+    self:SetStatusBarTexture(LSM:Fetch("statusbar", self.config.Texture))
     self.Background:SetVertexColor(unpack(self.config.Background))
-    local playerDetails = playerButton.PlayerDetails
-    if not playerDetails then
-      return
-    end
-    if not playerDetails.PlayerClass then
-      return
-    end
-    local specData = playerButton:GetSpecData()
-    local roleID = (specData and specData.roleID) or playerDetails.PlayerRole
-    if not roleID then
-      return
-    end
+    self.colorR, self.colorG, self.colorB = nil, nil, nil
 
-    if roleID == "HEALER" or not self.config.OnlyShowForHealers then
-      self:SetHeight(self.config.Height or 0.01)
+    local preview = BattleGroundEnemies.states.testmodeActive
+    local details = playerButton.PlayerDetails
+    local specData = details and (preview or self.config.OnlyShowForHealers) and playerButton:GetSpecData()
+    if preview then
+      applyPreviewPower(self, details, specData)
     else
-      self:SetHeight(0.01)
-    end
-    playerButton:UpdateHealthBarLayout()
-
-    local powerToken
-
-    local t = specData
-    if not t then
-      t = Data.Classes[playerDetails.PlayerClass]
-      if t then
-        local spec = playerDetails.PlayerSpecName
-        if spec and not (issecretvalue and issecretvalue(spec)) then
-          t = t[spec]
-        end
-      end
-    end
-    if t then
-      powerToken = t.Ressource
+      self:UpdatePower(playerButton.unitID)
     end
 
-    self:CheckForNewPowerColor(powerToken)
-    if powerToken then
-      self.classConfirmedToken = true
-    end
-
-    -- Set presumptive fill: resources that regen passively start full, others start empty
-    if powerToken and fullByDefault[powerToken] then
-      self:SetMinMaxValues(0, 1)
-      self:SetValue(1)
+    local roleID = (specData and specData.roleID) or (details and details.PlayerRole)
+    if not (issecretvalue and issecretvalue(roleID)) and roleID then
+      self:ApplyRoleHeight(roleID)
     else
-      self:SetMinMaxValues(0, 1)
-      self:SetValue(0)
+      playerButton:UpdateHealthBarLayout()
     end
   end
 

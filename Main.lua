@@ -563,10 +563,11 @@ end
 --buttonHeightSquare = a attachment that has the height of the button and the same width, when unused sets to 0.01 width
 --HeightAndWidthVariable
 
-function BattleGroundEnemies:IsModuleEnabledOnThisExpansion(moduleName)
+function BattleGroundEnemies:IsModuleEnabledOnThisExpansion(moduleName, playerType)
   local moduleFrame = self.ButtonModules[moduleName]
   if moduleFrame then
     return moduleFrame.enabledInThisExpansion
+      and (not moduleFrame.alliesOnly or playerType ~= self.consts.PlayerTypes.Enemies)
   end
   return false
 end
@@ -974,9 +975,12 @@ BattleGroundEnemies.GeneralEvents = {
   "UNIT_TARGET",
   "UNIT_HEALTH",
   "UNIT_MAXHEALTH",
-  "UNIT_POWER_FREQUENT",
   "UNIT_POWER_UPDATE",
   "UNIT_MAXPOWER",
+  "UNIT_DISPLAYPOWER",
+  "UNIT_POWER_BAR_SHOW",
+  "UNIT_POWER_BAR_HIDE",
+  "UNIT_CONNECTION",
   -- PLAYER_REGEN_ENABLED and PLAYER_REGEN_DISABLED are registered permanently
   -- in PLAYER_LOGIN so they survive UnregisterEvents(). This ensures the combat
   -- lockdown queue drains even after Disable() unregisters other events.
@@ -1259,6 +1263,10 @@ function BattleGroundEnemies:Disable()
   self.enabled = false
   self:UnregisterEvents()
   self._ccSpellCache = nil
+  local specName = self.ButtonModules.SpecName
+  if specName.ClearSharedSpecs then
+    specName:ClearSharedSpecs()
+  end
   RequestFrame:Hide()
   stopFakePlayersTicker()
   StopButtonUpdateTicker()
@@ -2664,7 +2672,7 @@ BattleGroundEnemies.UNIT_HEAL_PREDICTION = BattleGroundEnemies.UNIT_HEALTH
 BattleGroundEnemies.UNIT_ABSORB_AMOUNT_CHANGED = BattleGroundEnemies.UNIT_HEALTH
 BattleGroundEnemies.UNIT_HEAL_ABSORB_AMOUNT_CHANGED = BattleGroundEnemies.UNIT_HEALTH
 
-function BattleGroundEnemies:UNIT_POWER_FREQUENT(unitID, powerToken)
+local function updatePlayerPower(self, unitID, fillOnly)
   local playerButton = self:GetPlayerbuttonByUnitID(unitID, "Enemies")
 
   -- If not found (rejected friendly unit), check ally buttons by unitID
@@ -2680,12 +2688,23 @@ function BattleGroundEnemies:UNIT_POWER_FREQUENT(unitID, powerToken)
   end
 
   if playerButton then
-    playerButton:UNIT_POWER_FREQUENT(unitID, powerToken)
+    playerButton:UNIT_POWER_FREQUENT(unitID, fillOnly)
   end
 end
 
-BattleGroundEnemies.UNIT_POWER_UPDATE = BattleGroundEnemies.UNIT_POWER_FREQUENT
-BattleGroundEnemies.UNIT_MAXPOWER = BattleGroundEnemies.UNIT_POWER_FREQUENT
+function BattleGroundEnemies:UNIT_POWER_UPDATE(unitID)
+  updatePlayerPower(self, unitID, true)
+end
+
+BattleGroundEnemies.UNIT_MAXPOWER = BattleGroundEnemies.UNIT_POWER_UPDATE
+
+function BattleGroundEnemies:UNIT_DISPLAYPOWER(unitID)
+  updatePlayerPower(self, unitID)
+end
+
+BattleGroundEnemies.UNIT_POWER_BAR_SHOW = BattleGroundEnemies.UNIT_DISPLAYPOWER
+BattleGroundEnemies.UNIT_POWER_BAR_HIDE = BattleGroundEnemies.UNIT_DISPLAYPOWER
+BattleGroundEnemies.UNIT_CONNECTION = BattleGroundEnemies.UNIT_DISPLAYPOWER
 
 BattleGroundEnemies.PendingUpdates = {}
 function BattleGroundEnemies:QueueForUpdateAfterCombat(tbl, funcName)
@@ -3378,7 +3397,7 @@ end
 -- talentSpec can be secret during an active match, so keep it as a pure
 -- pass-through to SpecName:SetSpec(), which renders it without evaluating it.
 function BattleGroundEnemies:UpdateFriendlyScoreboardSpecs()
-  if isMopClassic or self.AllyFaction == nil or not self.Allies:ShouldBeEnabled() then
+  if isMopClassic or IsForever or self.AllyFaction == nil or not self.Allies:ShouldBeEnabled() then
     return
   end
 
@@ -3702,6 +3721,10 @@ function BattleGroundEnemies:HarvestPlayerHistory()
         else
           guildToStore = existing.GuildName
         end
+        local lastSpec = scoreInfo.talentSpec
+        if IsForever and not self.ButtonModules.SpecName:GetForeverSpecData(scoreInfo.classToken, lastSpec) then
+          lastSpec = existing.lastSpec
+        end
         db.PlayerHistory[key] = {
           name = key,
           guid = scoreInfo.guid,
@@ -3711,7 +3734,7 @@ function BattleGroundEnemies:HarvestPlayerHistory()
           GuildName = guildToStore,
           lastPowerType = powerType or existing.lastPowerType,
           realmName = realm or existing.realmName,
-          lastSpec = scoreInfo.talentSpec,
+          lastSpec = lastSpec,
           lastRole = scoreInfo.roleAssigned,
           honorLevel = scoreInfo.honorLevel,
           seenCount = (existing.seenCount or 0) + 1,
@@ -3741,9 +3764,7 @@ end
 -- Conversions:
 --   GuildName: GetGuildInfo nil → store as `false` (matches scoreboard
 --              "confirmed guildless" three-state semantics).
--- Skipped (raid source can't reliably match scoreboard format; preserved
--- from existing entry instead so end-of-match scoreboard refresh fills them):
---   lastSpec: requires async NotifyInspect.
+-- Preserve the previous spec until LibSpecialization supplies one from this match.
 --   lastRole: scoreboard `roleAssigned` is a bitmask (1=Leader, 2=Tank,
 --             4=Healer, 8=Damage) including the leader bit; UnitGroupRoles-
 --             Assigned ("TANK"/"HEALER"/"DAMAGER"/"NONE") doesn't expose
@@ -3768,6 +3789,7 @@ function BattleGroundEnemies:HarvestRaidRoster()
 
   local now = time()
 
+  local specName = (IsForever or isMopClassic) and self.ButtonModules.SpecName
   local function harvestUnit(unit)
     if not UnitExists(unit) then
       return
@@ -3843,7 +3865,7 @@ function BattleGroundEnemies:HarvestRaidRoster()
       GuildName = guildToStore,
       lastPowerType = powerType or existing.lastPowerType,
       realmName = realm or existing.realmName,
-      lastSpec = existing.lastSpec, -- raid source can't provide; preserve
+      lastSpec = (specName and specName:GetSharedSpec(key, classToken, gender)) or existing.lastSpec,
       lastRole = existing.lastRole, -- bitmask format mismatch; preserve
       honorLevel = honor or existing.honorLevel,
       seenCount = existing.seenCount or 0, -- only end-of-match increments

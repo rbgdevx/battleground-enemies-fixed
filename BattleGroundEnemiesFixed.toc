@@ -1,6 +1,6 @@
 ## Interface: 120105, 16001, 50504
 ## Title: BattleGroundEnemiesFixed
-## Version: 12.1.5.9
+## Version: 12.1.5.10
 ## Author: RBGDEV
 ## Category: RBGDEV
 ## Notes: Credit to BattleGroundEnemies for the original code, author: Bullsei
@@ -13,6 +13,8 @@
 
 #@no-lib-strip@
 embeds.xml
+libs\LibSpecialization\LibSpecialization.lua [AllowLoadGameType camelot, mists]
+libs\DRList-1.0\DRList-1.0.xml [AllowLoadGameType mists]
 #@end-no-lib-strip@
 
 Locales.lua
@@ -42,7 +44,6 @@ Modules\TargetIndicatorNumeric.lua
 Modules\TargetIndicatorSymbolic.lua
 Modules\CombatIndicator.lua
 Modules\Trinket.lua
-libs\DRList-1.0\DRList-1.0.xml [AllowLoadGameType mists]
 Modules\DR.lua
 
 ProfileOptions.lua
