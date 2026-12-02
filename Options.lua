@@ -2,6 +2,9 @@
 local AddonName = ...
 ---@class Data
 local Data = select(2, ...)
+local SupportsArena = Data.SupportsArena
+local IsBurningCrusade = Data.IsBurningCrusade
+local HasBattlegroundDR = Data.IsClassicEra or Data.IsBurningCrusade
 local CreateProfileOptions = Data.CreateProfileOptions
 local print = Data.print
 local GetAddOnMetadata = C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
@@ -785,10 +788,11 @@ function BattleGroundEnemies:AddModulesSettings(location, playerCountConfigDefau
 
     local hiddenForAllies = playerType == "Allies" and moduleName == "DRTracking"
     if not hiddenForAllies and condidtionFunc(moduleFrame) and not moduleFrame.flags.HiddenFromPerPlayerCountUI then
-      -- DR Tracking and Trinket are only useful in arena (1-5 players)
-      local disabledInBracket = (moduleName == "DRTracking" or moduleName == "Trinket")
-        and location.minPlayerCount
-        and location.minPlayerCount > 5
+      local opponentSpecModule = IsBurningCrusade and moduleName == "SpecName"
+      local arenaModule = moduleName == "Trinket"
+        or (moduleName == "DRTracking" and not HasBattlegroundDR)
+        or opponentSpecModule
+      local disabledInBracket = arenaModule and location.minPlayerCount and location.minPlayerCount > 5
 
       temp[moduleName] = {
         type = "group",
@@ -801,7 +805,9 @@ function BattleGroundEnemies:AddModulesSettings(location, playerCountConfigDefau
           return Data.SetOption(locationn, option, ...)
         end,
         disabled = function()
-          return disabledInBracket or not BattleGroundEnemies:IsModuleEnabledOnThisExpansion(moduleName)
+          return disabledInBracket
+            or (opponentSpecModule and playerType == "Allies")
+            or not BattleGroundEnemies:IsModuleEnabledOnThisExpansion(moduleName, playerType)
         end,
         childGroups = "tab",
         args = {
@@ -1921,33 +1927,6 @@ function BattleGroundEnemies:SetupOptions()
             desc = L.Locked_Desc,
             order = 1,
           },
-          ShowBGEInArena = {
-            type = "toggle",
-            name = L.EnableInArenas,
-            order = 2,
-            -- Toggling the per-instance-type enable on a live panel hits
-            -- the same state-drift issues as the per-panel Enable toggle.
-            -- Force a reload for a clean cold start.
-            confirm = function()
-              return L.ReloadRequired
-            end,
-            set = function(option, ...)
-              Data.SetOption(location, option, ...)
-              ReloadUI()
-            end,
-          },
-          ShowBGEInBattleground = {
-            type = "toggle",
-            name = L.EnableInBattlegrounds,
-            order = 3,
-            confirm = function()
-              return L.ReloadRequired
-            end,
-            set = function(option, ...)
-              Data.SetOption(location, option, ...)
-              ReloadUI()
-            end,
-          },
           miscellaneous = {
             type = "group",
             name = MISCELLANEOUS,
@@ -2039,6 +2018,7 @@ function BattleGroundEnemies:SetupOptions()
                 order = 7,
                 args = {
                   DisableArenaFramesInArena = {
+                    hidden = not SupportsArena,
                     type = "toggle",
                     name = ARENA,
                     order = 1,
@@ -2057,6 +2037,7 @@ function BattleGroundEnemies:SetupOptions()
                 order = 8,
                 args = {
                   DisableRaidFramesInArena = {
+                    hidden = not SupportsArena,
                     type = "toggle",
                     name = ARENA,
                     order = 1,
@@ -2345,7 +2326,8 @@ function BattleGroundEnemies:SetupOptions()
   self.options.args.profiles.disabled = InCombatLockdown
 end
 
-SLASH_BattleGroundEnemies1, SLASH_BattleGroundEnemies2 = "/BattleGroundEnemies", "/bge"
+SLASH_BattleGroundEnemies1, SLASH_BattleGroundEnemies2, SLASH_BattleGroundEnemies3 =
+  "/BattleGroundEnemies", "/bge", "/bgef"
 SlashCmdList["BattleGroundEnemies"] = function(msg)
   local cmd = strtrim((msg or "")):lower()
   if cmd == "debug" then

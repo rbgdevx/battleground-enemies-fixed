@@ -51,6 +51,12 @@ local UnitIsVisible = UnitIsVisible
 local CheckInteractDistance = CheckInteractDistance
 local IsItemInRange = C_Item and C_Item.IsItemInRange
 local C_Spell = C_Spell
+local isMopClassic = WOW_PROJECT_ID == WOW_PROJECT_MISTS_CLASSIC
+local isRetail = WOW_PROJECT_ID == WOW_PROJECT_MAINLINE
+local IsForever = Data.IsForever
+local IsBurningCrusade = Data.IsBurningCrusade
+local IsClassicEra = Data.IsClassicEra
+local issecretvalue = issecretvalue
 
 --lua
 local math_floor = math.floor
@@ -62,6 +68,39 @@ local unpack = unpack
 
 local InCombatLockdownRestriction = function(unit)
   return InCombatLockdown() and not UnitCanAttack("player", unit)
+end
+
+local function getSpecData(specName, class, spec)
+  if type(spec) ~= "string" or issecretvalue(spec) then
+    return
+  end
+  if IsForever then
+    return specName:GetForeverSpecData(class, spec)
+  end
+  local specs = Data.Classes[class]
+  return specs and specs[spec]
+end
+
+local function getSavedSpecData(details, role, specName)
+  local spec = details.PlayerSpecName
+  if IsForever then
+    local db = BattleGroundEnemies.db
+    local history = db and db.global and db.global.PlayerHistory and db.global.PlayerHistory[details.PlayerName]
+    spec = history and history.lastSpec
+  end
+
+  local specData = getSpecData(specName, details.PlayerClass, spec)
+  if not specData then
+    return
+  end
+
+  local hasCurrentRole = not issecretvalue(role)
+    and details._PlayerRoleSource ~= "harvest"
+    and (role == "TANK" or role == "HEALER" or role == "DAMAGER" or (type(role) == "number" and role >= 2))
+  -- A Forever history entry identifies a branch. Its role cannot be validated.
+  if not hasCurrentRole or (not IsForever and specData.roleID == role) then
+    return specData
+  end
 end
 
 -- Manual drag controller for the player-frame parent.
@@ -472,14 +511,37 @@ function BattleGroundEnemies:CreatePlayerButton(mainframe, num)
     if not self.PlayerDetails then
       return
     end
+    if IsBurningCrusade then
+      local _, icon, role = BattleGroundEnemies.ButtonModules.SpecName:GetBurningCrusadeArenaSpec(self)
+      if icon then
+        return { specIcon = icon, roleID = role }
+      end
+      return
+    end
+    if IsClassicEra then
+      return
+    end
+
     local class = self.PlayerDetails.PlayerClass
     local spec = self.PlayerDetails.PlayerSpecName
-    if class and spec and not (issecretvalue and (issecretvalue(class) or issecretvalue(spec))) then
-      local t = Data.Classes[class]
-      if t then
-        t = t[spec]
-        return t
+    if class and not (issecretvalue and issecretvalue(class)) and (isMopClassic or IsForever) then
+      local details = self.PlayerDetails
+      local specName = BattleGroundEnemies.ButtonModules.SpecName
+      local currentSpec = specName:GetCurrentSpec(self)
+      if type(currentSpec) == "string" and not issecretvalue(currentSpec) then
+        return getSpecData(specName, class, currentSpec)
       end
+      if IsForever or details._PlayerSpecNameSource == "harvest" then
+        return getSavedSpecData(details, details.PlayerRole, specName)
+      end
+    end
+    if class and spec and not (issecretvalue and (issecretvalue(class) or issecretvalue(spec))) then
+      local details = self.PlayerDetails
+      if isRetail and not self.PlayerIsEnemy and details._PlayerSpecNameSource == "harvest" then
+        return getSavedSpecData(details, details.groupRole)
+      end
+      local specs = Data.Classes[class]
+      return specs and specs[spec]
     end
   end
 
@@ -526,11 +588,10 @@ function BattleGroundEnemies:CreatePlayerButton(mainframe, num)
 
   -- Query the API for real trinket cooldown data and apply it.
   -- Returns true if the API returned real data, false otherwise.
-  -- Uses GetArenaCrowdControlInfo for the spellId and GetArenaCrowdControlDuration
-  -- for the DurationObject — avoids arithmetic on secret millisecond values entirely.
+  -- GetArenaCrowdControlDuration supplies the DurationObject without millisecond arithmetic.
   function playerButton:UpdateCrowdControlCooldown(unitID)
-    -- Get spell ID from GetArenaCrowdControlInfo (only need the first return value)
-    local spellId = C_PvP.GetArenaCrowdControlInfo(unitID)
+    -- MoP Classic and Burning Crusade Anniversary expose the native item ID.
+    local spellId, itemID = C_PvP.GetArenaCrowdControlInfo(unitID)
     -- Get duration as a LuaDurationObject — no secret value arithmetic needed
     local durationObj = C_PvP.GetArenaCrowdControlDuration and C_PvP.GetArenaCrowdControlDuration(unitID)
 
@@ -539,7 +600,7 @@ function BattleGroundEnemies:CreatePlayerButton(mainframe, num)
     end
 
     self.Trinket:ResetFakeCooldown()
-    self.Trinket:DisplayTrinket(spellId)
+    self.Trinket:DisplayTrinket(spellId, (isMopClassic or IsBurningCrusade) and itemID or nil)
 
     if durationObj then
       -- Arena discovery owns icon visibility; a ready cooldown clears only the swipe.
@@ -648,7 +709,9 @@ function BattleGroundEnemies:CreatePlayerButton(mainframe, num)
 
     Mixin(moduleConfigOnButton, globalModuleConfig, playerSizeModuleConfig)
 
-    if moduleConfigOnButton.Enabled and BattleGroundEnemies:IsModuleEnabledOnThisExpansion(moduleName) then
+    if
+      moduleConfigOnButton.Enabled and BattleGroundEnemies:IsModuleEnabledOnThisExpansion(moduleName, self.PlayerType)
+    then
       moduleFrameOnButton.Enabled = true
     else
       moduleFrameOnButton.Enabled = false
@@ -849,7 +912,7 @@ function BattleGroundEnemies:CreatePlayerButton(mainframe, num)
 
     -- HealthBar is auto-managed: pinned to the top of the button, fills its width,
     -- and takes whatever height the power bar leaves behind (full button height when power is off).
-    local showPower = self.Power.Enabled and self.Power:ShouldShowInArena()
+    local showPower = self.Power.Enabled and self.Power:IsShown()
     local powerHeight = showPower and self.Power:GetHeight() or 0
     self.healthBar:ClearAllPoints()
     self.healthBar:SetPoint("TOPLEFT", self, "TOPLEFT")
@@ -1046,11 +1109,9 @@ function BattleGroundEnemies:CreatePlayerButton(mainframe, num)
     end
 
     self:SetWidth(conf.BarWidth)
-    -- Grow the button by the spec-name text height when that module is enabled
-    -- (0 otherwise). The row spacing in mainframe:ButtonPositioning adds the same
-    -- amount, so taller buttons don't overlap.
+    -- Reserve the profile's spec-name space even while a friendly arena spec loads.
     local specNameExtra = BattleGroundEnemies.GetSpecNameReservedHeight
-        and BattleGroundEnemies:GetSpecNameReservedHeight(conf, self)
+        and BattleGroundEnemies:GetSpecNameReservedHeight(conf, self.PlayerType)
       or 0
     self:SetHeight(conf.BarHeight + specNameExtra)
 
@@ -1088,15 +1149,9 @@ function BattleGroundEnemies:CreatePlayerButton(mainframe, num)
       --use a table to track changes and compare them to GetAttribute
       --set baseline
 
-      -- Enemy click `unit`: arena/flag/orb carriers get their STABLE arenaN token
-      -- (PlayerArenaUnitID) for secure target/focus below; all OTHER enemies carry
-      -- no `unit` and click via the /targetexact <PlayerName> macrotext. This is the
-      -- original pre-208f4bb behaviour. 208f4bb had GENERALISED the token to also
-      -- cover nameplateN/raidNtarget, which churn / go stale in combat and tripped
-      -- WoW's secure-click UnitExists veto (SecureTemplates.lua) — that's what broke
-      -- click-target/focus mid-fight. Only the nameplate generalisation is reverted;
-      -- the stable-arena-token carrier path is restored unchanged (arenaN never
-      -- churns, UnitExists(arenaN) holds, so it was never the problem).
+      -- Battleground carrier slots can change players during combat, when
+      -- protected click attributes cannot be rebound. Keep battleground clicks
+      -- on the exact-name macro path; only real arena opponents use arenaN.
       local newAttributes = {
         unit = not self.PlayerIsEnemy and self.unit or false,
         type1 = false,
@@ -1122,7 +1177,7 @@ function BattleGroundEnemies:CreatePlayerButton(mainframe, num)
       end
 
       if self.PlayerIsEnemy then
-        if self.PlayerDetails.PlayerArenaUnitID then --its a arena enemy / flag/orb carrier
+        if BattleGroundEnemies.states.real.isInArena and self.PlayerDetails.PlayerArenaUnitID then
           -- Secure unit-action targeting via the arenaN token. Works in combat,
           -- no macrotext / no PlayerName needed (and PlayerName is secret
           -- post-12.0.5 anyway). Left-click targets, right-click focuses.
@@ -1626,7 +1681,7 @@ function BattleGroundEnemies:CreatePlayerButton(mainframe, num)
   playerButton.UNIT_ABSORB_AMOUNT_CHANGED = playerButton.UNIT_HEALTH
   playerButton.UNIT_HEAL_ABSORB_AMOUNT_CHANGED = playerButton.UNIT_HEALTH
 
-  function playerButton:UNIT_POWER_FREQUENT(unitID, powerToken)
+  function playerButton:UNIT_POWER_FREQUENT(unitID, fillOnly)
     if not self.isShown then
       return
     end
@@ -1653,7 +1708,7 @@ function BattleGroundEnemies:CreatePlayerButton(mainframe, num)
       return
     end
 
-    self:DispatchEvent("UpdatePower", queryID, powerToken)
+    self:DispatchEvent("UpdatePower", queryID, fillOnly)
   end
 
   function playerButton:UpdateTargetedByEnemy(otherButton, targeted)

@@ -6,6 +6,8 @@ local Data = select(2, ...)
 local GetSpellTexture = C_Spell and C_Spell.GetSpellTexture or GetSpellTexture
 
 local IsCataClassic = WOW_PROJECT_ID == WOW_PROJECT_CATACLYSM_CLASSIC
+local isMopClassic = WOW_PROJECT_ID == WOW_PROJECT_MISTS_CLASSIC
+local GetBattlefieldInstanceRunTime = GetBattlefieldInstanceRunTime
 
 local L = Data.L
 
@@ -83,9 +85,12 @@ end
 -- event-handler sweeps to the maps they target: small perf win (skip
 -- non-existent arena3/4 in flag BGs) and explicit map-type intent.
 local function IsFlagBG(mapId)
-  return mapId == 206 -- Twin Peaks
+  return mapId == 92 -- Warsong Gulch (MoP Classic)
+    or mapId == 1460 -- Warsong Gulch (Era, Anniversary, Forever)
+    or mapId == 206 -- Twin Peaks
     or mapId == 1339 -- Warsong Gulch
     or mapId == 112 -- Eye of the Storm
+    or mapId == 1956 -- Eye of the Storm (Anniversary)
     or mapId == 397 -- Eye of the Storm RBG
     or mapId == 2345 -- Deephaul Ravine
 end
@@ -639,7 +644,7 @@ local function HandleObjectiveChatMessage(msg)
   if msg:find("The flag has been reset") then
     local states = BattleGroundEnemies:GetActiveStates()
     local mapId = states and states.currentMapId
-    if mapId == 2345 or mapId == 112 or mapId == 397 then
+    if mapId == 2345 or mapId == 112 or mapId == 397 or mapId == 1956 then
       ClearAllChatFlagCarriers()
     end
     return
@@ -689,9 +694,13 @@ local STACK_NUM_SLOTS = 4 -- Kotmogu has 4 orb slots; flag maps use 1-2 (shared 
 -- ns.objectiveStackConfig exactly so the two addons stay in lockstep).
 local stackConfig = {
   [417] = { mode = "orb", increment = 30, interval = 15 }, -- Kotmogu: 30% on pickup, +30% per 15s held
-  [1339] = { mode = "flag", interval = 30, blitzInterval = 15 }, -- Warsong Gulch: 1 stack / 30s (15s Blitz)
-  [206] = { mode = "flag", interval = 30, blitzInterval = 15 }, -- Twin Peaks: 1 stack / 30s (15s Blitz)
+  [1339] = { mode = "flag", interval = isMopClassic and 60 or 30, blitzInterval = 15 }, -- Warsong Gulch
+  [206] = { mode = "flag", interval = isMopClassic and 60 or 30, blitzInterval = 15 }, -- Twin Peaks
 }
+
+if isMopClassic then
+  stackConfig[92] = stackConfig[1339]
+end
 
 -- Kotmogu arena tokens are fixed orb colors. Chat is the only signal that names
 -- the orb, as a color-coded word ("|cFF01DFD7Blue|r"). English clients only,
@@ -759,7 +768,12 @@ local function StackRestoreState(mapId)
   if not (saved and saved.mapId == mapId) then
     return false
   end
-  local matchDuration = C_PvP and C_PvP.GetActiveMatchDuration and C_PvP.GetActiveMatchDuration()
+  local matchDuration
+  if isMopClassic then
+    matchDuration = GetBattlefieldInstanceRunTime() / 1000
+  else
+    matchDuration = C_PvP and C_PvP.GetActiveMatchDuration and C_PvP.GetActiveMatchDuration()
+  end
   if not matchDuration or matchDuration == 0 then
     return false
   end
@@ -1670,12 +1684,15 @@ function objectiveAndRespawn:AttachToPlayerButton(playerButton)
     -- Just check everything on load (map checks handle if it runs or not)
     local states = BattleGroundEnemies:GetActiveStates()
     -- UI map IDs (from C_Map.GetBestMapForUnit), see Data.BattlegroundspezificBuffs:
-    --   1339 = Warsong Gulch, 206 = Twin Peaks, 112 = Eye of the Storm,
+    --   1339 = Warsong Gulch, 92 = MoP Warsong, 206 = Twin Peaks, 112 = Eye of the Storm,
     --   397 = Eye of the Storm RBG, 2345 = Deephaul Ravine
     if
       states.currentMapId == 206
+      or states.currentMapId == 92
+      or states.currentMapId == 1460
       or states.currentMapId == 1339
       or states.currentMapId == 112
+      or states.currentMapId == 1956
       or states.currentMapId == 397
       or states.currentMapId == 2345
     then
@@ -1758,10 +1775,10 @@ function objectiveAndRespawn:AttachToPlayerButton(playerButton)
   -- BG. The ghost icon shows no number. Real-match painting is slot-keyed
   -- (PaintStackSlot only touches arena-bound buttons), so it never collides with
   -- these test buttons.
-  local testObjectiveSpells = { 156618, 156621, 8326, 121164 } -- Horde flag, Alliance flag, Ghost, Kotmogu orb (Blue)
+  local testObjectiveSpells = { 23333, 23335, 8326, 121164 } -- Horde flag, Alliance flag, Ghost, Kotmogu orb (Blue)
   local testObjectiveStackText = {
-    [156618] = "15", -- Horde flag → bare stack count
-    [156621] = "15", -- Alliance flag → bare stack count
+    [23333] = "15", -- Horde flag → bare stack count
+    [23335] = "15", -- Alliance flag → bare stack count
     [121164] = "60%", -- Kotmogu orb → damage-taken increase %
   }
 
@@ -1787,26 +1804,27 @@ function objectiveAndRespawn:AttachToPlayerButton(playerButton)
     self:Reset()
     -- Randomly show an objective or respawn, or leave hidden.
     local roll = math.random(1, 5)
-    if roll <= 2 then
-      -- Show a flag/objective icon, previewing its stack-text format.
-      local spellId = testObjectiveSpells[math.random(1, #testObjectiveSpells)]
-      self.Icon:SetTexture(GetSpellTexture(spellId))
-      self:Show()
+    if roll >= 4 then
+      return
+    end
+
+    local spellId = roll == 3 and 8326 or testObjectiveSpells[math.random(1, #testObjectiveSpells)]
+    local texture = GetSpellTexture(spellId)
+    if not texture or not self.Icon:SetTexture(texture) then
+      return
+    end
+    self:Show()
+
+    if roll == 3 then
+      self.ActiveRespawnTimer = true
+      self.Cooldown:SetCooldownDuration(16)
+    else
       local sample = testObjectiveStackText[spellId]
       if sample then
-        -- OG shownValue convention, same as PaintStackSlot.
         self.AuraText:SetText(sample)
         self.shownValue = sample
       end
-    elseif roll == 3 then
-      -- Simulate death with respawn timer (Reset() already cleared the stack
-      -- text, mirroring the real frame:UnitDied HideText() before the ghost).
-      self.Icon:SetTexture(GetSpellTexture(8326))
-      self:Show()
-      self.ActiveRespawnTimer = true
-      self.Cooldown:SetCooldownDuration(16)
     end
-    -- roll >= 4: stay reset (no objective shown this tick).
   end
 
   playerButton.ObjectiveAndRespawn = frame

@@ -22,8 +22,14 @@ local GetSpecializationInfoForClassID = GetSpecializationInfoForClassID
 -- local GetSpellTexture = C_Spell and C_Spell.GetSpellTexture or GetSpellTexture
 
 Data.IsForever = WOW_PROJECT_ID == WOW_PROJECT_CAMELOT
+Data.IsClassicEra = WOW_PROJECT_ID == WOW_PROJECT_CLASSIC
+Data.IsBurningCrusade = WOW_PROJECT_ID == WOW_PROJECT_BURNING_CRUSADE_CLASSIC
+Data.SupportsArena = WOW_PROJECT_ID == WOW_PROJECT_MAINLINE
+  or WOW_PROJECT_ID == WOW_PROJECT_MISTS_CLASSIC
+  or Data.IsBurningCrusade
 
 local IsRetail = WOW_PROJECT_ID == WOW_PROJECT_MAINLINE
+local isMopClassic = WOW_PROJECT_ID == WOW_PROJECT_MISTS_CLASSIC
 -- local IsClassic = WOW_PROJECT_ID == WOW_PROJECT_CLASSIC
 
 Data.PlayerRoles = { "TANK", "HEALER", "DAMAGER" }
@@ -288,6 +294,11 @@ Data.BattlegroundspezificBuffs =
     },
   }
 
+if isMopClassic then
+  Data.BattlegroundspezificBuffs[92] = Data.BattlegroundspezificBuffs[1460]
+  Data.BattlegroundspezificBuffs[206] = Data.BattlegroundspezificBuffs[1460]
+end
+
 -- Data.BattlegroundspezificDebuffs = { --key = mapID, value = table with key = number and value = debuff name
 --   [1339] = {        -- Warsong Gulch, used to be mapID 443 before BFA
 --     46392,          -- Focused Assault
@@ -497,9 +508,9 @@ do
     [252] = "RUNIC_POWER", --Unholy
     --Demon Hunter
     [577] = "FURY", --Havoc
-    [581] = "PAIN", --Vengeance
+    [581] = "FURY", --Vengeance
     --Druid
-    [102] = "LUNAR_POWER", --Balance
+    [102] = isMopClassic and "MANA" or "LUNAR_POWER", --Balance
     [103] = "ENERGY", --Feral Combat
     [104] = "RAGE", --Guardian
     [105] = "MANA", --Restoration
@@ -526,14 +537,14 @@ do
     --Priest
     [256] = "MANA", --Discipline
     [257] = "MANA", --Holy
-    [258] = "INSANITY", --Shadow
+    [258] = isMopClassic and "MANA" or "INSANITY", --Shadow
     --Rogue
     [259] = "ENERGY", --Assassination
     [260] = "ENERGY", --Outlaw
     [261] = "ENERGY", --Subtlety
     --Shaman,
-    [262] = "MAELSTROM", --Elemental
-    [263] = "MAELSTROM", --Enhancement
+    [262] = isMopClassic and "MANA" or "MAELSTROM", --Elemental
+    [263] = "MANA", --Enhancement
     [264] = "MANA", --Restoration
     --Warlock
     [265] = "MANA", --Affliction
@@ -548,7 +559,7 @@ do
   local ClassRessources = { --used for TBCC
     WARRIOR = "RAGE",
     PALADIN = "MANA",
-    HUNTER = "MANA",
+    HUNTER = (IsRetail or isMopClassic) and "FOCUS" or "MANA",
     ROGUE = "ENERGY",
     PRIEST = "MANA",
     SHAMAN = "MANA",
@@ -561,12 +572,17 @@ do
     EVOKER = "MANA",
   }
 
+  local hasSpecializations = not (Data.IsClassicEra or Data.IsBurningCrusade)
+    and GetNumSpecializationsForClassID
+    and GetSpecializationInfoByID
+    and GetSpecialization
+
   for classID = 1, GetNumClasses() do --example classes[EnglishClass][SpecName].
     local _, classToken = GetClassInfo(classID)
     if classToken then
       Data.Classes[classToken] = { Ressource = ClassRessources[classToken] } -- for Classic, TBCC Wrath, and any other expansions without specs and some brawls
 
-      if GetNumSpecializationsForClassID and GetSpecializationInfoByID and GetSpecialization then --HasSpeccs
+      if hasSpecializations then
         for i = 1, GetNumSpecializationsForClassID(classID) do
           local specID, maleSpecName, _, icon, role = GetSpecializationInfoForClassID(classID, i, 2) -- male version
 

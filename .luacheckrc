@@ -17,7 +17,7 @@ exclude_files = {
   "libs/AceGUI-3.0", "libs/AceGUI-3.0-SharedMediaWidgets",
   "libs/CallbackHandler-1.0", "libs/LibDeflate", "libs/LibRangeCheck-3.0",
   "libs/LibSerialize", "libs/LibSharedMedia-3.0", "libs/LibSpellIconSelector",
-  "libs/LibStub", "libs/UTF8",
+  "libs/LibStub", "libs/UTF8", "libs/LibSpecialization",
 }
 
 -- WoW idioms that aren't defects, handled at config level (not by churning
@@ -35,11 +35,14 @@ ignore = { "_ADDON", "432/self" }
 -- Globals the addon DEFINES/WRITES (saved-vars, slash handlers).
 globals = {
   "BattleGroundEnemies", "ClickCastFrames", "ColorPickerFrame", "NineSliceLayouts",
-  "SLASH_BattleGroundEnemies1", "SLASH_BattleGroundEnemies2", "SlashCmdList",
+  "SLASH_BattleGroundEnemies1", "SLASH_BattleGroundEnemies2", "SLASH_BattleGroundEnemies3", "SlashCmdList",
 }
 
 -- Blizzard client API the addon READS.
 read_globals = {
+  "ArenaPrepFrames", "GetBattlefieldArenaFaction", "GetBattlefieldScore", "GetBattlefieldWinner",
+  "GetInspectSpecialization", "WorldStateScoreFrame", "WOW_PROJECT_MISTS_CLASSIC",
+  "CombatLogGetCurrentEventInfo", "COMBATLOG_OBJECT_CONTROL_PLAYER", "bit",
   "ACCEPT", "ACTION_BUTTON_USE_KEY_DOWN", "ARENA", "AbbreviateNumbers",
   "AceGUIEditBoxInsertLink", "AceGUIMultiLineEditBoxInsertLink", "AceGUIWidgetLSMlists",
   "Ambiguate", "AnchorUtil", "ArenaEnemyFrames", "ArenaEnemyFramesContainer",
@@ -53,7 +56,7 @@ read_globals = {
   "COMPACT_UNIT_FRAME_PROFILE_HEALTHTEXT_PERC", "CUSTOM_CLASS_COLORS", "C_AddOns",
   "C_CVar", "C_CreatureInfo", "C_EventUtils", "C_Intl", "C_Item", "C_LossOfControl", "C_Map", "C_MountJournal",
   "C_PetJournal", "C_PvP", "C_SpecializationInfo", "C_Spell", "C_SpellBook", "C_SpellDiminish",
-  "C_Timer", "C_UIWidgetManager", "CalculateDistanceSq", "ChatEdit_InsertLink", "ChatFontNormal",
+  "C_Timer", "C_Traits", "C_UIWidgetManager", "CalculateDistanceSq", "ChatEdit_InsertLink", "ChatFontNormal",
   "ChatFrameUtil", "CheckInteractDistance", "ClearCursor", "CloseSpecialWindows",
   "CompactArenaFrame", "CompactUnitFrame_UpdateHealPrediction", "Constants", "CopyTable", "CreateFont",
   "CreateFrame", "CreateFromMixins", "CreateIndexRangeDataProvider", "CreateObjectPool",
@@ -75,7 +78,7 @@ read_globals = {
   "GetRaidRosterInfo", "GetRaidTargetIndex", "GetRealmName", "GetSpecialization",
   "GetSpecializationInfoByID", "GetSpecializationInfoForClassID", "GetSpecializationRole",
   "GetSpellBookItemName", "GetSpellInfo", "GetSpellName", "GetSpellTabInfo", "GetSpellTexture",
-  "GetTexCoordsForRoleSmallCircle", "GetTime", "GetUnitName", "ICON_SELECTION_CLICK",
+  "GetTexCoordsForRoleSmallCircle", "GetTime", "GetUnitName", "GetUnitPowerBarInfo", "ICON_SELECTION_CLICK",
   "ICON_SELECTION_DRAG", "ICON_SELECTION_NOTINLIST", "ICON_SELECTION_TITLE_CURRENT",
   "ICON_SELECTION_TITLE_CUSTOM", "IconSelectorPopupFrameTemplateMixin", "InCombatLockdown",
   "InterfaceOptionsFramePanelContainer", "InterfaceOptions_AddCategory", "IsAltKeyDown",
@@ -100,11 +103,11 @@ read_globals = {
   "UNKNOWN", "UNKNOWNOBJECT", "UnitAffectingCombat", "UnitCanAssist", "UnitCanAttack", "UnitClass",
   "UnitClassBase", "UnitExists", "UnitFactionGroup", "UnitGUID",
   "UnitGetDetailedHealPrediction", "UnitGroupRolesAssigned", "UnitHealth", "UnitHealthMax",
-  "UnitHealthMissing", "UnitHealthPercent", "UnitHonorLevel", "UnitInRange",
-  "UnitIsDeadOrGhost", "UnitIsFriend", "UnitIsGhost", "UnitIsGroupAssistant",
+  "UnitHealthMissing", "UnitHealthPercent", "UnitHonorLevel", "UnitInParty", "UnitInRaid", "UnitInRange",
+  "UnitIsConnected", "UnitIsDeadOrGhost", "UnitIsFriend", "UnitIsGhost", "UnitIsGroupAssistant",
   "UnitIsGroupLeader", "UnitIsPlayer", "UnitIsUnit", "UnitIsVisible", "UnitLevel", "UnitName",
-  "UnitPower", "UnitPowerMax", "UnitPowerType", "UnitRace", "UnitRealmRelationship", "UnitSex",
-  "UnitSexBase", "VIDEO_OPTIONS_ENABLED", "WOW_PROJECT_BURNING_CRUSADE_CLASSIC",
+  "UnitPower", "UnitPowerMax", "UnitPowerPercent", "UnitPowerType", "UnitRace", "UnitRealmRelationship", "UnitSex",
+  "UnitSexBase", "UnitTokenFromGUID", "VIDEO_OPTIONS_ENABLED", "WOW_PROJECT_BURNING_CRUSADE_CLASSIC",
   "WOW_PROJECT_CAMELOT", "WOW_PROJECT_CATACLYSM_CLASSIC", "WOW_PROJECT_CLASSIC", "WOW_PROJECT_ID",
   "WOW_PROJECT_MAINLINE", "WOW_PROJECT_WRATH_CLASSIC", "date", "debugprofilestop", "format",
   "geterrorhandler", "hooksecurefunc", "issecretvalue", "securecallfunction", "sort",
