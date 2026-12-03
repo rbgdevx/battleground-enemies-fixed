@@ -1528,6 +1528,10 @@ Data.legacyProfileDefaults = {
 
 -- Apply these defaults when a new account database is created.
 Data.newInstallProfileDefaults = {
+  DisableArenaFramesInArena = false,
+  DisableArenaFramesInBattleground = false,
+  DisableRaidFramesInArena = false,
+  DisableRaidFramesInBattleground = false,
   Allies = {
     playerCountConfigs = {
       { Enabled = false, Position_X = 180, Position_Y = 590 },
