@@ -627,11 +627,20 @@ local function HandleObjectiveChatMessage(msg)
     end
   end
 
-  -- Global state-reset events. None of these reliably embed a single carrier
-  -- name, and they all imply ALL chat-tracked carriers should be cleared.
-  --   "captured the" / "returned to its base by" / "placed at their bases"
-  --     — flag-only resets in Warsong Gulch / Twin Peaks / Deephaul Ravine.
-  --   "wins" — game over (any BG); resets both flag and orb tracking.
+  -- A return names the flag, not its carrier. The drop may already have cleared that slot.
+  local faction = msg:match("The (%a+) [Ff]lag was returned to its base by")
+  local returnedSlot = faction and flagFactionToArenaIndex[faction]
+  if returnedSlot then
+    for name, slot in pairs(chatFlagCarriers) do
+      if slot == returnedSlot then
+        UnbindChatCarrier(name, slot)
+        chatFlagCarriers[name] = nil
+      end
+    end
+    return
+  end
+
+  -- Captures, non-faction returns and full resets clear all tracked flags.
   if msg:find("captured the") or msg:find("returned to its base by") or msg:find("placed at their bases") then
     ClearAllChatFlagCarriers()
     return
@@ -910,14 +919,14 @@ local function StackOnFlagChat(event, message)
       stackAllyHasFlag = true
     end
     MaybeStartStackAssault()
-  elseif message:find("dropped by") then
-    -- Clock keeps running — the flag can be re-picked before it returns.
+  elseif message:find("dropped by") and not stackAssaultStart then
+    -- Starting requires two carriers. Once running, a dropped flag stays in play until it returns.
     if allianceChannel then
       stackHordeHasFlag = false
     else
       stackAllyHasFlag = false
     end
-  elseif message:find("returned to its base by") then
+  elseif message:find("returned to its base by") or message:find("has returned to its base") then
     if allianceChannel then
       stackHordeHasFlag = false
     else
@@ -1429,10 +1438,6 @@ function objectiveAndRespawn:AttachToPlayerButton(playerButton)
           self.OrbTicker:Cancel()
           self.OrbTicker = nil
         end
-        if self.FlagTicker then
-          self.FlagTicker:Cancel()
-          self.FlagTicker = nil
-        end
       end
       return
     end
@@ -1697,28 +1702,11 @@ function objectiveAndRespawn:AttachToPlayerButton(playerButton)
       or states.currentMapId == 2345
     then
       CheckAllFlags()
-
-      -- Start ticker for frequent updates (widget events unreliable).
-      -- Gate on `not next(chatFlagCarriers)` like every other CheckAll call site
-      -- (627/650/692/970/974): when chat is authoritative the ungated ticker
-      -- would re-run the live-token resolver during the post-drop token-lag
-      -- window and re-show the icon on a stale owner before the slot teardown.
-      -- Chat-tracked maps clear via the chat handler; this ticker only covers
-      -- the chat-silent fallback.
-      if not self.FlagTicker then
-        self.FlagTicker = C_Timer.NewTicker(1, function()
-          if not next(chatFlagCarriers) then
-            CheckAllFlags()
-          end
-        end)
-      end
     elseif states.currentMapId == 417 then
       -- Temple of Kotmogu (417)
       CheckAllOrbs()
 
-      -- Start ticker for frequent updates if not already running. Gated like
-      -- FlagTicker above (and every other CheckAll call site) so the token sweep
-      -- can't override a chat-authoritative binding during a drop window.
+      -- Keep the orb sweep from overriding a chat binding during a drop.
       if not self.OrbTicker then
         self.OrbTicker = C_Timer.NewTicker(1, function()
           if not next(chatOrbCarriers) then
@@ -1727,14 +1715,10 @@ function objectiveAndRespawn:AttachToPlayerButton(playerButton)
         end)
       end
     else
-      -- Cancel tickers if we leave objective BGs
+      -- Cancel the orb ticker if we leave objective BGs
       if self.OrbTicker then
         self.OrbTicker:Cancel()
         self.OrbTicker = nil
-      end
-      if self.FlagTicker then
-        self.FlagTicker:Cancel()
-        self.FlagTicker = nil
       end
     end
   end
