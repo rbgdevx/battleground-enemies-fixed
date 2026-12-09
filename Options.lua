@@ -2,6 +2,7 @@
 local AddonName = ...
 ---@class Data
 local Data = select(2, ...)
+local IsForever = Data.IsForever
 local SupportsArena = Data.SupportsArena
 local IsBurningCrusade = Data.IsBurningCrusade
 local HasBattlegroundDR = Data.IsClassicEra or Data.IsBurningCrusade
@@ -1404,6 +1405,10 @@ local function addEnemyAndAllySettings(self, mainFrame)
       type = "group",
       name = currentProfileName,
       desc = currentProfileName .. "desc",
+      hidden = IsForever
+        and not isCustomProfile
+        and playerCountLocation.minPlayerCount == 1
+        and playerCountLocation.maxPlayerCount == 5,
       disabled = isBracketUnavailable,
       get = function(option)
         return Data.GetOption(playerCountLocation, option)
