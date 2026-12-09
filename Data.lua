@@ -472,6 +472,10 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ]]
+-- Blizzard's unit frames fade only when a range check confirms the unit is too far away.
+-- LibRangeCheck's item checkers return nil for both out-of-range and unavailable checks.
+-- BGE uses the library's item and spell IDs to ask WoW directly, so a visible enemy
+-- stays bright when its range is unknown.
 -- BEGIN generated hostile range data
 do
   local _, class = UnitClass("player")
