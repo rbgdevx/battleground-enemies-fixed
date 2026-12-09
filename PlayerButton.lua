@@ -39,6 +39,7 @@ local FAKE_TRINKET_SPELL = 208683 -- Gladiator's Medallion (for icon texture)
 ---@field unitID UnitToken?
 
 --WoW API
+local After = C_Timer.After
 local C_PvP = C_PvP
 local CreateFrame = CreateFrame
 local GetTime = GetTime
@@ -50,7 +51,10 @@ local UnitIsDeadOrGhost = UnitIsDeadOrGhost
 local UnitIsVisible = UnitIsVisible
 local CheckInteractDistance = CheckInteractDistance
 local IsItemInRange = C_Item and C_Item.IsItemInRange
+local C_Item = C_Item
 local C_Spell = C_Spell
+local C_SpellBook = C_SpellBook
+local UnitCanAttack = UnitCanAttack
 local isMopClassic = WOW_PROJECT_ID == WOW_PROJECT_MISTS_CLASSIC
 local isRetail = WOW_PROJECT_ID == WOW_PROJECT_MAINLINE
 local IsForever = Data.IsForever
@@ -59,6 +63,9 @@ local IsClassicEra = Data.IsClassicEra
 local issecretvalue = issecretvalue
 
 --lua
+local ipairs = ipairs
+local wipe = wipe
+local table_sort = table.sort
 local math_floor = math.floor
 local math_random = math.random
 local pairs = pairs
@@ -171,6 +178,130 @@ end
 --Libs
 local AceConfigRegistry = LibStub("AceConfigRegistry-3.0")
 local LRC = LibStub("LibRangeCheck-3.0")
+
+local isEnemyWithinRange
+do
+  local rangeItems = Data.RangeItems
+  local rangeSpells = Data.RangeSpells
+  local tiers = {}
+  local itemTiers = {}
+  local failedItems = {}
+  local frame = CreateFrame("Frame")
+  local started = false
+
+  -- The shared library normally loads an item at each distance. Another version
+  -- can load different items, so request a candidate for any missing distance.
+  local function selectRangeItem(tier)
+    wipe(tier.items)
+    for _, id in ipairs(rangeItems[tier.yards]) do
+      if C_Item.IsItemDataCachedByID(id) and C_Item.GetItemInfo(id) then
+        tier.items[#tier.items + 1] = id
+      end
+    end
+    if #tier.items > 0 or tier.pending then
+      return
+    end
+    for _, id in ipairs(rangeItems[tier.yards]) do
+      if not failedItems[id] and C_Item.DoesItemExistByID(id) then
+        tier.pending = id
+        C_Item.RequestLoadItemDataByID(id)
+        After(10, function()
+          if tier.pending == id then
+            tier.pending = nil
+            failedItems[id] = true
+            selectRangeItem(tier)
+          end
+        end)
+        return
+      end
+    end
+  end
+
+  for yards, ids in pairs(rangeItems) do
+    local tier = { yards = yards, items = {} }
+    tiers[#tiers + 1] = tier
+    for _, id in ipairs(ids) do
+      itemTiers[id] = tier
+    end
+  end
+  table_sort(tiers, function(a, b)
+    return a.yards < b.yards
+  end)
+
+  local function refreshItems()
+    for _, tier in ipairs(tiers) do
+      selectRangeItem(tier)
+    end
+  end
+
+  frame:RegisterEvent("ITEM_DATA_LOAD_RESULT")
+  frame:SetScript("OnEvent", function(_, _, id, success)
+    local tier = itemTiers[id]
+    if not started or not tier then
+      return
+    end
+    if tier.pending == id then
+      tier.pending = nil
+      if not success or not C_Item.IsItemDataCachedByID(id) or not C_Item.GetItemInfo(id) then
+        failedItems[id] = true
+      end
+    end
+    selectRangeItem(tier)
+  end)
+
+  local function checkItemRange(unitID, range)
+    for _, tier in ipairs(tiers) do
+      if tier.yards >= range then
+        for _, id in ipairs(tier.items) do
+          local inside = C_Item.IsItemInRange(id, unitID)
+          if not (issecretvalue and issecretvalue(inside)) and inside ~= nil then
+            if not inside or tier.yards == range then
+              return inside
+            end
+            return nil, tier.yards
+          end
+        end
+      end
+    end
+  end
+
+  function isEnemyWithinRange(unitID, range)
+    if not UnitCanAttack("player", unitID) then
+      return true
+    end
+
+    if not started then
+      started = true
+      LRC.RegisterCallback(tiers, LRC.CHECKERS_CHANGED, refreshItems)
+      refreshItems()
+    end
+
+    local inside, upperBound = checkItemRange(unitID, range)
+    if inside ~= nil then
+      return inside
+    end
+
+    for _, spellID in ipairs(rangeSpells) do
+      if C_SpellBook.IsSpellKnown(spellID) then
+        local info = C_Spell.GetSpellInfo(spellID)
+        if info and info.minRange == 0 and info.maxRange > 0 and info.maxRange >= range
+          and (not upperBound or info.maxRange < upperBound)
+          and LRC:GetHarmChecker(math_floor(info.maxRange + 0.5), true) then
+          local spellInRange = C_Spell.IsSpellInRange(spellID, unitID)
+          if not (issecretvalue and issecretvalue(spellInRange)) then
+            if spellInRange == false or (spellInRange and info.maxRange == range) then
+              return spellInRange
+            elseif spellInRange then
+              upperBound = info.maxRange
+            end
+          end
+        end
+      end
+    end
+    return true
+  end
+end
+
 
 -- One baseline harm spell per class for C_Spell.IsSpellInRange.
 -- Format: { spellID, range_yards }
@@ -1614,11 +1745,14 @@ function BattleGroundEnemies:CreatePlayerButton(mainframe, num)
       end
 
       local inCombatLockdown = InCombatLockdown()
-      local checker, _ = LRC[self.PlayerIsEnemy and "GetHarmMaxChecker" or "GetFriendMaxChecker"](
-        LRC,
-        inCombatLockdown and self.config.RangeIndicator_Range_InCombat or self.config.RangeIndicator_Range_OutOfCombat,
-        inCombatLockdown
-      )
+      local range = inCombatLockdown and self.config.RangeIndicator_Range_InCombat
+        or self.config.RangeIndicator_Range_OutOfCombat
+      if self.PlayerIsEnemy then
+        self:UpdateRange(isEnemyWithinRange(unitID, range))
+        return
+      end
+
+      local checker = LRC:GetFriendMaxChecker(range, inCombatLockdown)
       if checker then
         myInRange = checker(unitID)
         self:UpdateRange(myInRange)

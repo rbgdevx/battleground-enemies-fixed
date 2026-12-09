@@ -2479,6 +2479,7 @@ local function IsObjectiveBG(mapId)
     or mapId == 2345
     or mapId == 1460
     or mapId == 1956
+    or mapId == 2524
 end
 
 --fires when data requested by C_PvP.RequestCrowdControlSpell(unitID) is available

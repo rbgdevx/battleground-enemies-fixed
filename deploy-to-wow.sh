@@ -116,6 +116,7 @@ EXCLUDES=(
   '.claude'
   '.codex'
   '.github'
+  'scripts'
   '.cursorignore'
   'DECISIONS.md'
   '.vscode'
