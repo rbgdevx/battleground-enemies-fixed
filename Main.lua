@@ -3431,32 +3431,62 @@ local function parseBattlefieldScore(index, result)
   return result
 end
 
--- Copy the live scoreboard spec onto friendly buttons that already exist.
--- Friendly identity still comes exclusively from the raid/party roster. The
--- scoreboard row is accepted only when its match-team faction equals the
--- validated AllyFaction, then joined by the shared canonical Name-Realm key.
--- talentSpec can be secret during an active match, so keep it as a pure
--- pass-through to SpecName:SetSpec(), which renders it without evaluating it.
-function BattleGroundEnemies:UpdateFriendlyScoreboardSpecs()
-  if UsesLegacyScoreboard or IsForever or self.AllyFaction == nil or not self.Allies:ShouldBeEnabled() then
+-- Match a readable arena-slot name to the enemy scoreboard for display only.
+local function getNamedArenaSlots(self)
+  local slots
+  for _, button in ipairs(self.Enemies.PlayerList) do
+    local slot = button.PlayerDetails.PlayerArenaUnitID
+    if slot and button.PlayerDetails.PlayerName == slot then
+      local name, realm = UnitName(slot)
+      if not issecretvalue(name) and not issecretvalue(realm)
+        and type(name) == "string" and name ~= "" and name ~= UNKNOWNOBJECT then
+        local key = realm and realm ~= "" and (name .. "-" .. realm) or self:CanonicalName(name)
+        slots = slots or {}
+        slots[key] = button
+      end
+    end
+  end
+  return slots
+end
+
+local function applyScoreboardSpec(button, spec)
+  local details = button.PlayerDetails
+  if type(spec) ~= "string" or (not issecretvalue(spec) and spec == "") then
+    spec = false
+  end
+  local previous = details.PlayerSpecNameScoreboard
+  if not issecretvalue(previous) and not issecretvalue(spec) and previous == spec then
+    return
+  end
+  details.PlayerSpecNameScoreboard = spec
+  if button.SpecName.Enabled then
+    button.SpecName:SetSpec()
+  end
+end
+
+function BattleGroundEnemies:UpdateScoreboardSpecs(allies, enemies)
+  if not IsRetail or self.AllyFaction == nil or self:IsTestmodeActive() then
+    return
+  end
+  allies = allies and self.Allies:ShouldBeEnabled()
+  enemies = enemies and self.Enemies:ShouldBeEnabled()
+  if not (allies or enemies) then
     return
   end
 
+  local slots = enemies and self.states.real.isInArena and getNamedArenaSlots(self)
   for i = 1, GetNumBattlefieldScores() do
-    local scoreInfo = C_PvP.GetScoreInfo(i)
-    if scoreInfo and scoreInfo.faction == self.AllyFaction and type(scoreInfo.name) == "string" then
-      local playerButton = self.Allies.Players[self:CanonicalName(scoreInfo.name)]
-      local playerDetails = playerButton and playerButton.PlayerDetails
-      local talentSpec = scoreInfo.talentSpec
-      local hasTalentSpec = type(talentSpec) == "string"
-      if hasTalentSpec and not (issecretvalue and issecretvalue(talentSpec)) then
-        hasTalentSpec = talentSpec ~= ""
+    local score = C_PvP.GetScoreInfo(i)
+    if score then
+      local key = self:CanonicalName(score.name)
+      local button
+      if allies and score.faction == self.AllyFaction then
+        button = self.Allies.Players[key]
+      elseif enemies and score.faction == self.EnemyFaction then
+        button = self.Enemies.Players[key] or (slots and slots[key])
       end
-      if playerDetails and hasTalentSpec then
-        playerDetails.PlayerSpecNameScoreboard = talentSpec
-        if playerButton.SpecName then
-          playerButton.SpecName:SetSpec()
-        end
+      if button and button.PlayerDetails then
+        applyScoreboardSpec(button, score.talentSpec)
       end
     end
   end
@@ -4104,11 +4134,10 @@ function BattleGroundEnemies:UPDATE_BATTLEFIELD_SCORE()
     return
   end
 
-  -- This must run before the enemy-only enable/count gates below. Friendly
-  -- specs can arrive without any enemy roster-count change.
-  self:UpdateFriendlyScoreboardSpecs()
-
   local _, _, _, _, numEnemies = GetBattlefieldTeamInfo(self.EnemyFaction)
+
+  -- Refresh existing enemies when the count gate below skips their roster rebuild.
+  self:UpdateScoreboardSpecs(true, numEnemies and self._lastEnemyCount == numEnemies)
 
   if numEnemies then
     self.Enemies:SetRealPlayerCount(numEnemies)
@@ -4334,7 +4363,7 @@ function BattleGroundEnemies:GROUP_ROSTER_UPDATE()
 
   -- The roster can build after the latest scoreboard event. Fill any newly
   -- created friendly buttons immediately from the current scoreboard rows.
-  self:UpdateFriendlyScoreboardSpecs()
+  self:UpdateScoreboardSpecs(true, false)
 
   -- unitIDs are now assigned — refresh raid target icons on ally buttons
   if self.Allies.Players then

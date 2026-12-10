@@ -1116,7 +1116,9 @@ function BattleGroundEnemies:CreatePlayerButton(mainframe, num)
                     -- anchor target (e.g. the Role icon). 0 when Spec Name is off.
                     local offsetY = pointConfig.OffsetY or 0
                     if moduleName == "Name" and BattleGroundEnemies.GetNameSpecNameYAdjust then
-                      offsetY = offsetY + BattleGroundEnemies:GetNameSpecNameYAdjust(self.playerCountConfig, self)
+                      local nameOffset = BattleGroundEnemies:GetNameSpecNameYAdjust(self.playerCountConfig, self)
+                      moduleFrameOnButton:SetCenteredNameOffset(-nameOffset / effectiveScale)
+                      offsetY = offsetY + nameOffset
                     end
                     moduleFrameOnButton:SetPoint(
                       pointConfig.Point,
