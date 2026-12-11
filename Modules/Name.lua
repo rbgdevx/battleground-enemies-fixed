@@ -105,6 +105,22 @@ function name:AttachToPlayerButton(playerButton)
   container.fs = BattleGroundEnemies.MyCreateFontString(container)
   container.fs:SetAllPoints()
 
+  container.centeredText = BattleGroundEnemies.MyCreateFontString(container)
+  container.centeredText:SetAllPoints()
+
+  function container:SetCenteredNameOffset(offset)
+    self.centeredText:ClearAllPoints()
+    self.centeredText:SetPoint("TOPLEFT", self, "TOPLEFT", 0, offset)
+    self.centeredText:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", 0, offset)
+  end
+
+  function container:SetSpecLineShown(hasSpec)
+    self.fs:SetAlphaFromBoolean(hasSpec, 1, 0)
+    self.centeredText:SetAlphaFromBoolean(hasSpec, 0, 1)
+  end
+
+  container:SetSpecLineShown(false)
+
   container.SetName = function(self)
     if not playerButton.PlayerDetails then
       return
@@ -117,6 +133,7 @@ function name:AttachToPlayerButton(playerButton)
     local secretName = playerDetails.SecretDisplayName
     if playerDetails.PlayerName == playerDetails.PlayerArenaUnitID and type(secretName) ~= "nil" then
       self.fs:SetText(secretName)
+      self.centeredText:SetText(secretName)
       self.fs.DisplayedName = nil
       return
     end
@@ -145,6 +162,7 @@ function name:AttachToPlayerButton(playerButton)
     end
 
     self.fs:SetText(resolvedName)
+    self.centeredText:SetText(resolvedName)
     self.fs.DisplayedName = resolvedName
   end
 
@@ -154,15 +172,18 @@ function name:AttachToPlayerButton(playerButton)
     end
     local config = self.config
     -- name
-    self.fs:ApplyFontStringSettings(config.Text)
-    self.fs:SetMaxLines(1)
-    self.fs:SetWordWrap(false)
+    for _, text in ipairs({ self.fs, self.centeredText }) do
+      text:ApplyFontStringSettings(config.Text)
+      text:SetMaxLines(1)
+      text:SetWordWrap(false)
+    end
     self:SetName()
   end
 
   -- Forward FontString methods if needed elsewhere, but mostly BGE calls ApplyAllSettings
   container.SetTextColor = function(self, ...)
     self.fs:SetTextColor(...)
+    self.centeredText:SetTextColor(...)
   end
 
   playerButton.Name = container

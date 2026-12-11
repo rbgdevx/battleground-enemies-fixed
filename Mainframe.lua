@@ -338,6 +338,7 @@ local function CreateMainFrame(playerType)
     --   )
     -- end
 
+    local refreshArenaSpecs = false
     local newPlayers = {} --contains combined data from PlayerSources
     if self.PlayerType == BattleGroundEnemies.consts.PlayerTypes.Enemies then
       if BattleGroundEnemies:IsTestmodeActive() then
@@ -352,6 +353,7 @@ local function CreateMainFrame(playerType)
           local numArenaEnemies = #arenaEnemies
 
           if numArenaEnemies > 0 then
+            refreshArenaSpecs = true
             for i = 1, numArenaEnemies do
               local arenaEnemy = arenaEnemies[i]
               local playerName = arenaEnemy.name or arenaEnemy.additionalData.PlayerArenaUnitID
@@ -368,6 +370,7 @@ local function CreateMainFrame(playerType)
                 t.classToken = scoreInfo.classToken
                 t.additionalData = Mixin({}, t.additionalData)
                 t.additionalData.PlayerClassColor = nil
+                t.additionalData.PlayerSpecNameScoreboard = scoreInfo.talentSpec
               end
               table.insert(newPlayers, t)
             end
@@ -471,6 +474,9 @@ local function CreateMainFrame(playerType)
 
     self:SetPlayerCount(#newPlayers)
     self:CreateOrRemovePlayerButtons()
+    if refreshArenaSpecs then
+      BattleGroundEnemies:UpdateScoreboardSpecs(false, true)
+    end
 
     -- if BattleGroundEnemies.LogButtonEvent then
     --   BattleGroundEnemies:LogButtonEvent(

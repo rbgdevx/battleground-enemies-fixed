@@ -93,6 +93,7 @@ local function IsFlagBG(mapId)
     or mapId == 1956 -- Eye of the Storm (Anniversary)
     or mapId == 397 -- Eye of the Storm RBG
     or mapId == 2345 -- Deephaul Ravine
+    or mapId == 2524 -- Darkspear Islands
 end
 
 local function IsOrbBG(mapId)
@@ -1700,6 +1701,7 @@ function objectiveAndRespawn:AttachToPlayerButton(playerButton)
       or states.currentMapId == 1956
       or states.currentMapId == 397
       or states.currentMapId == 2345
+      or states.currentMapId == 2524
     then
       CheckAllFlags()
     elseif states.currentMapId == 417 then
