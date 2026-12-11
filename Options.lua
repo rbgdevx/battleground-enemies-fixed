@@ -1136,7 +1136,7 @@ local function addEnemyAndAllySettings(self, mainFrame)
             values = function()
               local checkers
               if playerType == "Enemies" then
-                checkers = LRC:GetHarmCheckers(true)
+                checkers = LRC:GetHarmCheckers(false)
               else
                 checkers = LRC:GetFriendCheckers(true)
               end

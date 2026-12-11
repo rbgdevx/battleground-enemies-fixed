@@ -407,25 +407,6 @@ local function processFriendlyInspections(self)
   end
 end
 
-local function applyFriendlySpec(display, spec, hasLine)
-  if display.hasSpecNameLine ~= hasLine then
-    if InCombatLockdown() then
-      if not hasLine then
-        display.fs:SetText("")
-      end
-      queueFriendlyLayoutRefresh()
-      return
-    end
-    display.hasSpecNameLine = hasLine
-    queueFriendlyLayoutRefresh()
-  end
-  if hasLine then
-    display.fs:SetText(spec)
-  else
-    display.fs:SetText("")
-  end
-end
-
 local function getPlayerOrInspectedSpec(unit, guid)
   if unit == "player" then
     return GetPlayerSpecName()
@@ -484,10 +465,6 @@ function specName:GetCurrentSpec(playerButton)
     end
   end
 
-  local scoreboardSpec = getScoreboardSpec(playerButton)
-  if type(scoreboardSpec) == "string" then
-    return scoreboardSpec
-  end
   return getRowSharedSpec(details), true
 end
 
@@ -498,20 +475,16 @@ local function setFriendlyArenaSpec(display, playerButton)
   local unit, guid = getFriendlyArenaUnit(playerButton)
   local spec = getPlayerOrInspectedSpec(unit, guid)
   if spec and spec ~= "" then
-    applyFriendlySpec(display, spec, true)
+    display:SetCurrentText(spec)
   else
     local details = playerButton.PlayerDetails
-    local scoreboardSpec = details.PlayerSpecNameScoreboard
-    local kind = type(scoreboardSpec)
-    local hasScoreboardSpec = kind ~= "nil" and kind ~= "boolean"
-    if hasScoreboardSpec and not issecretvalue(scoreboardSpec) and scoreboardSpec == "" then
-      hasScoreboardSpec = false
-    end
+    local scoreboardSpec = IsRetail and getScoreboardSpec(playerButton)
+    local hasScoreboardSpec = type(scoreboardSpec) == "string"
     if hasScoreboardSpec then
-      applyFriendlySpec(display, scoreboardSpec, true)
+      display:SetCurrentText(scoreboardSpec)
     else
       local sharedSpec = isMopClassic and getRowSharedSpec(details, unit)
-      applyFriendlySpec(display, sharedSpec, type(sharedSpec) == "string")
+      display:SetCurrentText(sharedSpec)
     end
     if unit and unit ~= "player" and not hasScoreboardSpec then
       local state = inspectQueue[guid]
@@ -686,50 +659,78 @@ function specName:AttachToPlayerButton(playerButton)
   container.fs = BattleGroundEnemies.MyCreateFontString(container)
   container.fs:SetAllPoints()
 
+  if IsRetail and playerButton.PlayerIsEnemy and UpdateArenaOpponentSpecDisplay then
+    container.specNameText = BattleGroundEnemies.MyCreateFontString(container)
+    container.specNameText:SetAllPoints()
+  end
+
+  function container:SetCurrentText(spec)
+    if type(spec) ~= "string" then
+      spec = ""
+    end
+    local hasSpec = issecretvalue(spec) or spec ~= ""
+    if isFriendlyArenaRow(playerButton) and self.hasSpecNameLine ~= hasSpec then
+      if InCombatLockdown() then
+        queueFriendlyLayoutRefresh()
+        if hasSpec then
+          return
+        end
+      else
+        self.hasSpecNameLine = hasSpec
+        queueFriendlyLayoutRefresh()
+      end
+    end
+    self.fs:SetText(spec)
+    if self.specNameText then
+      local index = GetArenaOpponentIndex(playerButton)
+      local hasArenaSpec = false
+      if index then
+        hasArenaSpec = UpdateArenaOpponentSpecDisplay(self, index)
+      else
+        self.specNameText:SetText("")
+      end
+      self.fs:SetAlphaFromBoolean(hasArenaSpec, 0, 1)
+      hasSpec = hasSpec or hasArenaSpec
+    end
+    playerButton.Name:SetSpecLineShown(hasSpec)
+  end
+
   container.SetSpec = function(self)
-    if not playerButton.PlayerDetails then
+    local details = playerButton.PlayerDetails
+    if not details then
       return
     end
 
+    if IsRetail and details.unitID == "player" and not IsTestmodeActive(BattleGroundEnemies) then
+      local name = GetPlayerSpecName()
+      if name and name ~= "" then
+        self:SetCurrentText(name)
+        return
+      end
+    end
     if setFriendlyArenaSpec(self, playerButton) then
       return
     end
 
     if IsBurningCrusade then
-      self.fs:SetText(specName:GetBurningCrusadeArenaSpec(playerButton) or "")
+      self:SetCurrentText(specName:GetBurningCrusadeArenaSpec(playerButton))
       return
     end
 
     if isMopClassic or IsForever then
       local spec = specName:GetCurrentSpec(playerButton)
-      if type(spec) == "string" then
-        self.fs:SetText(spec)
-      else
-        self.fs:SetText("")
+      if IsForever and details.unitID == "player" and not IsTestmodeActive(BattleGroundEnemies) and not spec then
+        local groupID = LibSpec.MySpecialization()
+        if groupID then
+          spec = getForeverSharedSpecName(groupID)
+        end
       end
+      self:SetCurrentText(spec)
       return
     end
 
-    -- PlayerSpecNameScoreboard is the LIVE scoreboard talentSpec
-    -- (C_PvP.GetScoreInfo) exactly as delivered THIS match, already mapped to
-    -- this button by the identity matcher. NOT PlayerSpecName — that field gets
-    -- overwritten by the harvest seeder with the player's last-seen spec from a
-    -- PREVIOUS game (needed for role/icon logic, which can't use a secret), and
-    -- rendering it here showed stale specs. Pass current scoreboard text
-    -- directly to SetText; type() safely selects the missing-value path.
-    -- When absent, use the current arena spec display path; other rows clear.
-    local spec = playerButton.PlayerDetails.PlayerSpecNameScoreboard
-    local specType = type(spec)
-    if specType == "nil" or specType == "boolean" then
-      local arenaIndex = GetArenaOpponentIndex(playerButton)
-      if arenaIndex and UpdateArenaOpponentSpecDisplay then
-        UpdateArenaOpponentSpecDisplay({ specNameText = self.fs }, arenaIndex)
-      else
-        self.fs:SetText("")
-      end
-      return
-    end
-    self.fs:SetText(spec)
+    -- Display only the live scoreboard field. PlayerSpecName can contain a historical spec.
+    self:SetCurrentText(details.PlayerSpecNameScoreboard)
   end
 
   container.ArenaOpponentShown = container.SetSpec
@@ -740,11 +741,17 @@ function specName:AttachToPlayerButton(playerButton)
       return
     end
     self.fs:ApplyFontStringSettings(self.config.Text)
+    if self.specNameText then
+      self.specNameText:ApplyFontStringSettings(self.config.Text)
+    end
     self:SetSpec()
   end
 
   container.SetTextColor = function(self, ...)
     self.fs:SetTextColor(...)
+    if self.specNameText then
+      self.specNameText:SetTextColor(...)
+    end
   end
 
   playerButton.SpecName = container
