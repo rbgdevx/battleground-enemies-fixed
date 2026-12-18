@@ -294,7 +294,8 @@ Data.BattlegroundspezificBuffs =
     },
   }
 
-Data.BattlegroundspezificBuffs[2524] = Data.BattlegroundspezificBuffs[112] -- Darkspear Islands uses the Eye of the Storm flag
+Data.BattlegroundspezificBuffs[2524] = Data.IsForever and { [0] = 1284560, [1] = 1284560 } -- Darkspear Islands Flag
+  or Data.BattlegroundspezificBuffs[112]
 
 if isMopClassic then
   Data.BattlegroundspezificBuffs[92] = Data.BattlegroundspezificBuffs[1460]
