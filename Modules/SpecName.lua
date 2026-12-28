@@ -86,7 +86,7 @@ local options = function(location)
       set = function(option, ...)
         return Data.SetOption(location.Text, option, ...)
       end,
-      args = Data.AddNormalTextSettings(location.Text),
+      args = Data.AddTextSettingsWithColor(location.Text),
     },
   }
 end

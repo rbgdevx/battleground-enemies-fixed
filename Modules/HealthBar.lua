@@ -23,6 +23,7 @@ local generalDefaults = {
 local defaultSettings = {
   Parent = "Button",
   Enabled = true,
+  UseFactionColor = false,
   ActivePoints = 1,
   Height = 30,
   Points = {
@@ -85,7 +86,13 @@ local generalOptions = function(location)
 end
 
 local options = function(location)
-  return {}
+  return {
+    UseFactionColor = {
+      type = "toggle",
+      name = L.UseFactionColor,
+      order = 1,
+    },
+  }
 end
 
 local healthTextOptions = function(location)
@@ -113,7 +120,7 @@ local healthTextOptions = function(location)
           end,
           inline = true,
           order = 2,
-          args = Data.AddNormalTextSettings(location),
+          args = Data.AddTextSettingsWithColor(location),
         },
       },
     },
@@ -147,8 +154,8 @@ local healthBar = BattleGroundEnemies:NewButtonModule({
   events = { "UpdateHealth", "ArenaOpponentShown", "ArenaOpponentHidden" },
   flags = {
     -- Healthbar is auto-managed by SetModulePositions: full button width,
-    -- height = button height minus the power bar. Don't expose per-player-count UI for it.
-    HiddenFromPerPlayerCountUI = true,
+    -- height = button height minus the power bar.
+    FixedPosition = true,
   },
   enabledInThisExpansion = true,
   attachSettingsToButton = false,
@@ -420,6 +427,19 @@ function healthBar:AttachToPlayerButton(playerButton)
     local playerDetails = playerButton.PlayerDetails
     if not playerDetails then
       return
+    end
+    local bracket = playerButton.playerCountConfig
+    if self.config.UseFactionColor and not (bracket.minPlayerCount == 1 and bracket.maxPlayerCount == 5) then
+      local faction
+      if BattleGroundEnemies:IsTestmodeActive() then
+        faction = playerButton.PlayerIsEnemy == (BattleGroundEnemies.UserFaction == "Horde") and 1 or 0
+      elseif BattleGroundEnemies.cachedInstanceType == "pvp" then
+        faction = playerButton.PlayerIsEnemy and BattleGroundEnemies.EnemyFaction or BattleGroundEnemies.AllyFaction
+      end
+      if faction ~= nil then
+        self:SetStatusBarColor(PLAYER_FACTION_COLORS[faction]:GetRGB())
+        return
+      end
     end
     local arenaIndex = GetArenaOpponentIndex(playerButton)
     if arenaIndex and playerDetails.PlayerClass == "UNKNOWN"

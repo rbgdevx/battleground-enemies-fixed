@@ -153,7 +153,6 @@ local testEvents = {
 ---@field NumPlayers number
 ---@field Counter table<string, number>
 ---@field PlayerCount MyFontString
----@field ActiveProfile MyFontString
 ---@return MainFrame
 local function CreateMainFrame(playerType)
   --binding voodoo
@@ -518,7 +517,6 @@ local function CreateMainFrame(playerType)
     for playerName, playerButton in pairs(self.Players) do
       playerButton:DispatchEvent("OnTestmodeEnabled")
     end
-    self.ActiveProfile:Show()
 
     if self.CurrentPlayerOrder[1] then
       BattleGroundEnemies:HandleTargetChanged(self.CurrentPlayerOrder[1])
@@ -533,7 +531,6 @@ local function CreateMainFrame(playerType)
       playerButton:DispatchEvent("OnTestmodeDisabled")
     end
     self:RemoveAllPlayersFromSource(BattleGroundEnemies.consts.PlayerSources.FakePlayers)
-    self.ActiveProfile:Hide()
   end
 
   function mainframe:Enable()
@@ -587,17 +584,6 @@ local function CreateMainFrame(playerType)
     end
 
     self:SetPlayerCountJustifyV(conf.BarVerticalGrowdirection)
-
-    self.ActiveProfile:ApplyFontStringSettings(BattleGroundEnemies.db.profile.PlayerCount.Text)
-
-    self.ActiveProfile:SetText(
-      L[self.PlayerType]
-        .. ": "
-        .. BattleGroundEnemies:GetPlayerCountConfigNameLocalized(
-          self.playerCountConfig,
-          self.playerTypeConfig.CustomPlayerCountConfigsEnabled
-        )
-    )
 
     self:SortPlayers(true) --force repositioning
 
@@ -817,6 +803,12 @@ local function CreateMainFrame(playerType)
       return
     end
 
+    local enemyFaction = BattleGroundEnemies.EnemyFaction
+    if BattleGroundEnemies:IsTestmodeActive() then
+      maxNumPlayers = BattleGroundEnemies.Testmode.PlayerCountTestmode
+      enemyFaction = BattleGroundEnemies.UserFaction == "Horde" and 1 or 0
+    end
+
     -- Wait for faction to be authoritatively set by UBS / PEW (via the
     -- user's own scoreboard-row GUID lookup). No defensive guess here —
     -- "Alliance" / "Horde" labels would be wrong for mercs and for users
@@ -824,7 +816,7 @@ local function CreateMainFrame(playerType)
     -- briefly show nothing than the wrong label. UBS will trigger another
     -- UpdatePlayerCountText via SetAllyFaction's change-callback when it
     -- gets a value.
-    if BattleGroundEnemies.EnemyFaction == nil then
+    if enemyFaction == nil then
       self.PlayerCount:Hide()
       return
     end
@@ -832,7 +824,7 @@ local function CreateMainFrame(playerType)
     self.PlayerCount:Show()
     self.PlayerCount:SetText(
       format(
-        isEnemy == (BattleGroundEnemies.EnemyFaction == 0) and PLAYER_COUNT_HORDE or PLAYER_COUNT_ALLIANCE,
+        isEnemy == (enemyFaction == 0) and PLAYER_COUNT_HORDE or PLAYER_COUNT_ALLIANCE,
         maxNumPlayers
       )
     )
@@ -1118,7 +1110,7 @@ local function CreateMainFrame(playerType)
 
     local rowsPerColumn = math.ceil(playerCount / columns)
 
-    local offsetX, offsetY
+    local offsetX, offsetY = 0, 0
 
     local point, offsetDirectionX, offsetDirectionY =
       Data.Helpers.getContainerAnchorPointForConfig(growRightwards, growDownwards)
@@ -1171,6 +1163,12 @@ local function CreateMainFrame(playerType)
         end
       end
     end
+
+    -- The last button's horizontal offset spans all occupied columns beyond the first.
+    self.PlayerCount:ClearAllPoints()
+    self.PlayerCount:SetPoint("BOTTOMLEFT", self, "TOPLEFT", math.min(0, offsetX), 0)
+    self.PlayerCount:SetPoint("BOTTOMRIGHT", self, "TOPRIGHT", math.max(0, offsetX), 0)
+
     if playerCount > 0 then
       if hasVariableHeights then
         self:SetSize(barWidth, maxColumnHeight)
@@ -1722,19 +1720,9 @@ local function CreateMainFrame(playerType)
   mainframe:SetToplevel(true)
 
   mainframe.PlayerCount = BattleGroundEnemies.MyCreateFontString(mainframe)
-  mainframe.PlayerCount:SetPoint("BOTTOMLEFT", mainframe, "TOPLEFT")
-  mainframe.PlayerCount:SetPoint("BOTTOMRIGHT", mainframe, "TOPRIGHT")
   mainframe.PlayerCount:SetHeight(30)
   mainframe.PlayerCount:SetJustifyH("LEFT")
   mainframe.PlayerCount:SetJustifyV("MIDDLE")
-
-  mainframe.ActiveProfile = BattleGroundEnemies.MyCreateFontString(mainframe)
-  mainframe.ActiveProfile:SetPoint("BOTTOMLEFT", mainframe.PlayerCount, "TOPLEFT")
-  mainframe.ActiveProfile:SetPoint("BOTTOMRIGHT", mainframe.PlayerCount, "TOPRIGHT")
-  mainframe.ActiveProfile:SetHeight(30)
-  mainframe.ActiveProfile:SetJustifyH("LEFT")
-  mainframe.ActiveProfile:SetJustifyV("MIDDLE")
-  mainframe.ActiveProfile:Hide()
 
   return mainframe
 end

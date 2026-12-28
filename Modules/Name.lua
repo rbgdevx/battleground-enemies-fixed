@@ -27,6 +27,7 @@ local defaultSettings = {
   },
   Text = {
     FontSize = 13,
+    ClassColor = false,
     JustifyH = "LEFT",
     JustifyV = "MIDDLE",
     WordWrap = false,
@@ -46,6 +47,15 @@ local generalOptions = function(location)
 end
 
 local options = function(location)
+  local textSettings = Data.AddTextSettingsWithColor(location.Text)
+  textSettings.FontColor.width = 0.7
+  textSettings.ClassColor = {
+    type = "toggle",
+    name = L.ClassColor,
+    width = 0.7,
+    order = 6,
+  }
+
   return {
     TextSettings = {
       type = "group",
@@ -58,7 +68,7 @@ local options = function(location)
       set = function(option, ...)
         return Data.SetOption(location.Text, option, ...)
       end,
-      args = Data.AddNormalTextSettings(location.Text),
+      args = textSettings,
     },
   }
 end
@@ -176,6 +186,11 @@ function name:AttachToPlayerButton(playerButton)
       text:ApplyFontStringSettings(config.Text)
       text:SetMaxLines(1)
       text:SetWordWrap(false)
+    end
+    if config.Text.ClassColor and playerButton.PlayerDetails then
+      local color = playerButton.PlayerDetails.PlayerClassColor
+      local fontColor = config.Text.FontColor or BattleGroundEnemies.db.profile.Text.FontColor
+      self:SetTextColor(color.r, color.g, color.b, fontColor[4])
     end
     self:SetName()
   end

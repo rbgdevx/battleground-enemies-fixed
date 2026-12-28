@@ -718,6 +718,31 @@ function Data.AddNormalTextSettings(location, defaults, withOutline, withShadow)
   return args
 end
 
+function Data.AddTextSettingsWithColor(location)
+  local args = Data.AddNormalTextSettings(location)
+  args.FontColor = {
+    type = "color",
+    name = L.Fontcolor,
+    desc = L.Fontcolor_Desc,
+    hasAlpha = true,
+    order = 5,
+    get = function()
+      return unpack(location.FontColor or BattleGroundEnemies.db.profile.Text.FontColor)
+    end,
+    set = function(option, r, g, b, a)
+      -- Cancel sends the original color back through the setter.
+      local color = BattleGroundEnemies.db.profile.Text.FontColor
+      if r == color[1] and g == color[2] and b == color[3] and a == color[4] then
+        location.FontColor = nil
+      else
+        location.FontColor = { r, g, b, a }
+      end
+      BattleGroundEnemies:ApplyAllSettingsDebounce()
+    end,
+  }
+  return args
+end
+
 function Data.AddCooldownSettings(location, withOutline, withVerticalAlign, withShadow)
   -- Order/layout mirrors Data.AddNormalTextSettings (the "Text" group) so the two
   -- groups line up row-for-row: alignment row, then FontSize+FontOutline, then
@@ -807,6 +832,7 @@ function BattleGroundEnemies:AddModulesSettings(location, playerCountConfigDefau
         end,
         disabled = function()
           return disabledInBracket
+            or (moduleName == "healthBar" and location.minPlayerCount == 1 and location.maxPlayerCount == 5)
             or (opponentSpecModule and playerType == "Allies")
             or not BattleGroundEnemies:IsModuleEnabledOnThisExpansion(moduleName, playerType)
         end,
@@ -815,6 +841,7 @@ function BattleGroundEnemies:AddModulesSettings(location, playerCountConfigDefau
           Enabled = {
             type = "toggle",
             name = VIDEO_OPTIONS_ENABLED,
+            hidden = moduleName == "healthBar",
             width = "normal",
             order = 1,
           },
@@ -1358,6 +1385,10 @@ local function addEnemyAndAllySettings(self, mainFrame)
     thisPlayerCountConfigs = playerCountConfigs
   end
 
+  local opposite = BattleGroundEnemies.db.profile[oppositePlayerType]
+  local oppositeConfigs = opposite.CustomPlayerCountConfigsEnabled and opposite.customPlayerCountConfigs
+    or opposite.playerCountConfigs
+
   for i = 1, #allDbLocations do
     local indexThisPlayerCountConfg
     local isCustomProfile
@@ -1380,6 +1411,22 @@ local function addEnemyAndAllySettings(self, mainFrame)
       if allDbLocations[j] ~= playerCountLocation then
         table.insert(allConfigsWithoutCurrent, allDbLocations[j])
         table.insert(allPlayerCountConfigOptionsNamesWithoutCurrent, allPlayerCountConfigOptionsNames[j])
+      end
+    end
+
+    for _, config in ipairs(oppositeConfigs) do
+      if
+        config.minPlayerCount == playerCountLocation.minPlayerCount
+        and config.maxPlayerCount == playerCountLocation.maxPlayerCount
+      then
+        table.insert(allConfigsWithoutCurrent, config)
+        table.insert(
+          allPlayerCountConfigOptionsNamesWithoutCurrent,
+          L[oppositePlayerType]
+            .. ": "
+            .. BattleGroundEnemies:GetPlayerCountConfigNameLocalized(config, opposite.CustomPlayerCountConfigsEnabled)
+        )
+        break
       end
     end
 
@@ -1446,10 +1493,10 @@ local function addEnemyAndAllySettings(self, mainFrame)
             )
           end,
           values = allPlayerCountConfigOptionsNamesWithoutCurrent,
-          confirm = function()
+          confirm = function(option, value)
             return L.ConfirmProfileOverride:format(
               L[playerType] .. ": " .. currentProfileName,
-              L[playerType] .. ": " .. currentProfileName
+              allPlayerCountConfigOptionsNamesWithoutCurrent[value]
             )
           end,
           width = 1.5,
