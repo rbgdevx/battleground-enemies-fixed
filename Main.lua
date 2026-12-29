@@ -594,6 +594,7 @@ local function copySettingsWithoutOverwrite(src, dest)
 
   return dest
 end
+Data.copySettingsWithoutOverwrite = copySettingsWithoutOverwrite
 
 local function copyModuleDefaultsIntoDefaults(location, moduleName, moduleDefaults)
   location.ButtonModules = location.ButtonModules or {}

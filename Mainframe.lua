@@ -7,6 +7,8 @@ local Data = select(2, ...)
 ---@class BattleGroundEnemies
 local BattleGroundEnemies = BattleGroundEnemies
 local L = Data.L
+local GetThemeSettings = Data.GetThemeSettings
+local GetFramePosition = Data.GetFramePosition
 
 --WoW API
 local pairs = pairs
@@ -143,6 +145,19 @@ local testEvents = {
   end,
 }
 
+local function getMatchingPlayerCountConfigs(side, maxNumPlayers)
+  local configs = side.CustomPlayerCountConfigsEnabled and side.customPlayerCountConfigs or side.playerCountConfigs
+  local matches = {}
+  for i = 1, #configs do
+    local config = configs[i]
+    if maxNumPlayers >= config.minPlayerCount and maxNumPlayers <= config.maxPlayerCount then
+      table_insert(matches, config)
+    end
+  end
+  return matches
+end
+Data.GetMatchingPlayerCountConfigs = getMatchingPlayerCountConfigs
+
 ---@class MainFrame : Button
 ---@field Players table<string, PlayerButton>
 ---@field CurrentPlayerOrder table<number, PlayerButton>
@@ -153,6 +168,7 @@ local testEvents = {
 ---@field NumPlayers number
 ---@field Counter table<string, number>
 ---@field PlayerCount MyFontString
+---@field SettingsDropdown DropdownButton
 ---@return MainFrame
 local function CreateMainFrame(playerType)
   --binding voodoo
@@ -566,7 +582,11 @@ local function CreateMainFrame(playerType)
 
   function mainframe:NoActivePlayercountProfile()
     local hadProfile = self.playerCountConfig
+    self.savedPlayerCountConfig = false
     self.playerCountConfig = false
+    if self.SettingsDropdown:IsMenuOpen() then
+      self.SettingsDropdown:CloseMenu()
+    end
     if hadProfile and Data.UpdateCombatLogDRRegistration then
       Data.UpdateCombatLogDRRegistration()
     end
@@ -591,8 +611,7 @@ local function CreateMainFrame(playerType)
     self:CheckEnableState()
   end
 
-  function mainframe:SelectPlayerCountProfile(forceUpdate)
-    self.playerTypeConfig = BattleGroundEnemies.db.profile[self.PlayerType]
+  function mainframe:GetProfilePlayerCount()
     local maxNumPlayers
 
     -- In test mode, resolve the bracket from the test-mode SLIDER, not
@@ -642,7 +661,7 @@ local function CreateMainFrame(playerType)
         -- GROUP_ROSTER_UPDATE (Main.lua ~5532). NOTE: the map's per-team cap (not
         -- the live joined-count) drives the bracket once settled, so enemies show
         -- as they JOIN under the correct bracket -- nothing waits for a full lobby.
-        return self:NoActivePlayercountProfile()
+        return 0
       end
     else
       -- Not in any PvP instance (open world / city). No player-count bracket
@@ -652,8 +671,14 @@ local function CreateMainFrame(playerType)
       -- here regardless; this just keeps the bracket reading consistently as
       -- "no profile" out of an instance (and lets the enemy bracket, which UBS
       -- can't re-settle in the city, reset cleanly on leaving a match).
-      return self:NoActivePlayercountProfile()
+      return 0
     end
+    return maxNumPlayers
+  end
+
+  function mainframe:SelectPlayerCountProfile(forceUpdate)
+    self.playerTypeConfig = BattleGroundEnemies.db.profile[self.PlayerType]
+    local maxNumPlayers = self:GetProfilePlayerCount()
     if not maxNumPlayers then
       return
     end
@@ -665,23 +690,7 @@ local function CreateMainFrame(playerType)
       return self:NoActivePlayercountProfile()
     end
 
-    local playerCountConfigs
-    if self.playerTypeConfig.CustomPlayerCountConfigsEnabled then
-      playerCountConfigs = self.playerTypeConfig.customPlayerCountConfigs
-    else
-      playerCountConfigs = self.playerTypeConfig.playerCountConfigs
-    end
-
-    local foundProfilesForPlayerCount = {}
-    for i = 1, #playerCountConfigs do
-      local playerCountProfile = playerCountConfigs[i]
-      local minPlayerCount = playerCountProfile.minPlayerCount
-      local maxPlayerCount = playerCountProfile.maxPlayerCount
-
-      if maxNumPlayers <= maxPlayerCount and maxNumPlayers >= minPlayerCount then
-        table.insert(foundProfilesForPlayerCount, playerCountProfile)
-      end
-    end
+    local foundProfilesForPlayerCount = getMatchingPlayerCountConfigs(self.playerTypeConfig, maxNumPlayers)
 
     if #foundProfilesForPlayerCount == 0 then
       self:NoActivePlayercountProfile()
@@ -734,8 +743,15 @@ local function CreateMainFrame(playerType)
       return
     end
 
-    if forceUpdate or foundProfilesForPlayerCount[1] ~= self.playerCountConfig then
-      self.playerCountConfig = foundProfilesForPlayerCount[1]
+    local config = foundProfilesForPlayerCount[1]
+    local changed = config ~= self.savedPlayerCountConfig
+    if changed and self.SettingsDropdown:IsMenuOpen() then
+      self.SettingsDropdown:CloseMenu()
+    end
+
+    if forceUpdate or changed then
+      self.savedPlayerCountConfig = config
+      self.playerCountConfig = GetThemeSettings(self.PlayerType, self.playerTypeConfig, config)
       if Data.UpdateCombatLogDRRegistration then
         Data.UpdateCombatLogDRRegistration()
       end
@@ -1116,11 +1132,6 @@ local function CreateMainFrame(playerType)
       Data.Helpers.getContainerAnchorPointForConfig(growRightwards, growDownwards)
 
     self:SetScale(config.Framescale)
-    self:ClearAllPoints()
-
-    local scale = self:GetEffectiveScale()
-
-    self:SetPoint(point, UIParent, "BOTTOMLEFT", config.Position_X / scale, config.Position_Y / scale)
 
     local column = 1
     local row = 1
@@ -1165,9 +1176,21 @@ local function CreateMainFrame(playerType)
     end
 
     -- The last button's horizontal offset spans all occupied columns beyond the first.
+    local scale = self:GetEffectiveScale()
+    local position, anchor = GetFramePosition(self, self.savedPlayerCountConfig)
+    local x = position.Position_X / scale
+    if anchor then
+      x = x - offsetX
+    end
+    self:ClearAllPoints()
+    self:SetPoint(anchor or point, UIParent, "BOTTOMLEFT", x, position.Position_Y / scale)
+
     self.PlayerCount:ClearAllPoints()
     self.PlayerCount:SetPoint("BOTTOMLEFT", self, "TOPLEFT", math.min(0, offsetX), 0)
     self.PlayerCount:SetPoint("BOTTOMRIGHT", self, "TOPRIGHT", math.max(0, offsetX), 0)
+
+    self.SettingsDropdown:UpdatePosition(offsetX, maxColumnHeight, growDownwards)
+    self.SettingsDropdown:SetShown(playerCount > 0)
 
     if playerCount > 0 then
       if hasVariableHeights then

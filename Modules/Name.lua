@@ -47,7 +47,7 @@ local generalOptions = function(location)
 end
 
 local options = function(location)
-  local textSettings = Data.AddTextSettingsWithColor(location.Text)
+  local textSettings = Data.AddTextSettingsWithColor(location.Text, true)
   textSettings.FontColor.width = 0.7
   textSettings.ClassColor = {
     type = "toggle",
@@ -55,6 +55,10 @@ local options = function(location)
     width = 0.7,
     order = 6,
   }
+  textSettings.FontOutline.order = 7
+  textSettings.FontOutline.get = function()
+    return location.Text.FontOutline or BattleGroundEnemies.db.profile.Text.FontOutline
+  end
 
   return {
     TextSettings = {

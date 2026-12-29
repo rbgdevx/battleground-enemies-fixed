@@ -57,17 +57,21 @@ local healthTextDefaultSettings = {
   UseButtonHeightAsHeight = true,
 }
 
+local function barTextureOption()
+  return {
+    type = "select",
+    name = L.BarTexture,
+    desc = L.HealthBar_Texture_Desc,
+    dialogControl = "LSM30_Statusbar",
+    values = AceGUIWidgetLSMlists.statusbar,
+    width = "normal",
+    order = 1,
+  }
+end
+
 local generalOptions = function(location)
   return {
-    Texture = {
-      type = "select",
-      name = L.BarTexture,
-      desc = L.HealthBar_Texture_Desc,
-      dialogControl = "LSM30_Statusbar",
-      values = AceGUIWidgetLSMlists.statusbar,
-      width = "normal",
-      order = 1,
-    },
+    Texture = barTextureOption(),
     Background = {
       type = "color",
       name = L.BarBackground,
@@ -86,11 +90,17 @@ local generalOptions = function(location)
 end
 
 local options = function(location)
+  local texture = barTextureOption()
+  texture.get = function()
+    return location.Texture or BattleGroundEnemies.db.profile.ButtonModules.healthBar.Texture
+  end
+
   return {
+    Texture = texture,
     UseFactionColor = {
       type = "toggle",
       name = L.UseFactionColor,
-      order = 1,
+      order = 2,
     },
   }
 end

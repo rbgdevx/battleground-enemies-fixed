@@ -7,6 +7,10 @@ local SupportsArena = Data.SupportsArena
 local IsBurningCrusade = Data.IsBurningCrusade
 local HasBattlegroundDR = Data.IsClassicEra or Data.IsBurningCrusade
 local CreateProfileOptions = Data.CreateProfileOptions
+local Themes = Data.Themes
+local GetTheme = Data.GetTheme
+local GetFramePosition = Data.GetFramePosition
+local InCombatLockdown = InCombatLockdown
 local print = Data.print
 local GetAddOnMetadata = C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
 
@@ -718,8 +722,8 @@ function Data.AddNormalTextSettings(location, defaults, withOutline, withShadow)
   return args
 end
 
-function Data.AddTextSettingsWithColor(location)
-  local args = Data.AddNormalTextSettings(location)
+function Data.AddTextSettingsWithColor(location, withOutline)
+  local args = Data.AddNormalTextSettings(location, nil, withOutline)
   args.FontColor = {
     type = "color",
     name = L.Fontcolor,
@@ -820,6 +824,16 @@ function BattleGroundEnemies:AddModulesSettings(location, playerCountConfigDefau
         or opponentSpecModule
       local disabledInBracket = arenaModule and location.minPlayerCount and location.minPlayerCount > 5
 
+      if
+        moduleName == "healthBar"
+        and (not locationn.Enabled or (location.minPlayerCount == 1 and location.maxPlayerCount == 5))
+      then
+        moduleOptions.UseFactionColor.disabled = true
+        moduleOptions.UseFactionColor.get = function()
+          return false
+        end
+      end
+
       temp[moduleName] = {
         type = "group",
         name = moduleFrame.localizedModuleName,
@@ -832,7 +846,6 @@ function BattleGroundEnemies:AddModulesSettings(location, playerCountConfigDefau
         end,
         disabled = function()
           return disabledInBracket
-            or (moduleName == "healthBar" and location.minPlayerCount == 1 and location.maxPlayerCount == 5)
             or (opponentSpecModule and playerType == "Allies")
             or not BattleGroundEnemies:IsModuleEnabledOnThisExpansion(moduleName, playerType)
         end,
@@ -898,7 +911,7 @@ function BattleGroundEnemies:AddModulesSettings(location, playerCountConfigDefau
             end,
             order = 5,
             disabled = function()
-              return not locationn.Enabled
+              return moduleName ~= "healthBar" and not locationn.Enabled
             end,
             args = moduleOptions,
             childGroups = "tab",
@@ -959,7 +972,39 @@ function BattleGroundEnemies:AddGeneralModuleSettings()
   return temp
 end
 
-local function createPositionInput(location, key, axis, order)
+local themeLabels = { None = L.None }
+local themeOrder = { "None" }
+for i, theme in ipairs(Themes) do
+  themeLabels[theme.name] = theme.name
+  themeOrder[i + 1] = theme.name
+end
+
+local function createThemeOption(frame, config)
+  return {
+    type = "select",
+    name = L.Theme,
+    values = themeLabels,
+    sorting = themeOrder,
+    width = 1.2,
+    order = 1,
+    disabled = InCombatLockdown,
+    get = function()
+      local theme = GetTheme(frame.playerTypeConfig, config)
+      return theme and theme.name or "None"
+    end,
+    set = function(_, name)
+      if InCombatLockdown() then
+        return
+      end
+      config.Theme = name
+      if frame.savedPlayerCountConfig == config then
+        frame:SelectPlayerCountProfile(true)
+      end
+    end,
+  }
+end
+
+local function createPositionInput(frame, config, key, axis, order)
   return {
     type = "input",
     name = L.Position .. " " .. axis,
@@ -967,14 +1012,14 @@ local function createPositionInput(location, key, axis, order)
     order = order,
     disabled = InCombatLockdown,
     get = function()
-      return tostring(location[key])
+      return tostring(GetFramePosition(frame, config)[key])
     end,
     validate = function(_, value)
       local position = tonumber(value)
       return position ~= nil and position > -math.huge and position < math.huge
     end,
     set = function(info, value)
-      Data.SetOption(location, info, tonumber(value))
+      Data.SetOption(GetFramePosition(frame, config, true), info, tonumber(value))
     end,
   }
 end
@@ -1448,6 +1493,17 @@ local function addEnemyAndAllySettings(self, mainFrame)
       return isBracketUnavailable() or not playerCountLocation.Enabled
     end
 
+    local function isAppearanceDisabled()
+      return isBracketDisabled() or GetTheme(location, playerCountLocation) ~= nil
+    end
+
+    local function getOptionLocation(option, forWrite)
+      if option[#option] == "Framescale" then
+        return GetFramePosition(mainFrame, playerCountLocation, forWrite)
+      end
+      return playerCountLocation
+    end
+
     local bracketOptions = {
       type = "group",
       name = currentProfileName,
@@ -1458,10 +1514,10 @@ local function addEnemyAndAllySettings(self, mainFrame)
         and playerCountLocation.maxPlayerCount == 5,
       disabled = isBracketUnavailable,
       get = function(option)
-        return Data.GetOption(playerCountLocation, option)
+        return Data.GetOption(getOptionLocation(option), option)
       end,
       set = function(option, ...)
-        return Data.SetOption(playerCountLocation, option, ...)
+        return Data.SetOption(getOptionLocation(option, true), option, ...)
       end,
       order = i + 1,
       args = {
@@ -1638,15 +1694,26 @@ local function addEnemyAndAllySettings(self, mainFrame)
           --childGroups = "tab",
           order = 6,
           args = {
-            Position = {
+            ThemeRow = not isCustomProfileEnabled and {
               type = "group",
               name = "",
               inline = true,
               order = 1,
-              args = {
-                Position_X = createPositionInput(playerCountLocation, "Position_X", "x", 1),
-                Position_Y = createPositionInput(playerCountLocation, "Position_Y", "y", 2),
-              },
+              args = { Theme = createThemeOption(mainFrame, playerCountLocation) },
+            } or nil,
+            PlayerCount = {
+              type = "toggle",
+              name = L.PlayerCount,
+              desc = L.PlayerCount_Enabled_Desc,
+              width = "relative",
+              relWidth = 0.5,
+              order = 2,
+              get = function()
+                return GetFramePosition(mainFrame, playerCountLocation).PlayerCount.Enabled
+              end,
+              set = function(_, value)
+                Data.SetOption(GetFramePosition(mainFrame, playerCountLocation, true).PlayerCount, { "Enabled" }, value)
+              end,
             },
             Framescale = {
               type = "range",
@@ -1656,26 +1723,18 @@ local function addEnemyAndAllySettings(self, mainFrame)
               min = 0.3,
               max = 2,
               step = 0.05,
-              order = 2,
+              width = "relative",
+              relWidth = 0.5,
+              order = 3,
             },
-            PlayerCount = {
+            Position = {
               type = "group",
               name = "",
-              get = function(option)
-                return Data.GetOption(playerCountLocation.PlayerCount, option)
-              end,
-              set = function(option, ...)
-                return Data.SetOption(playerCountLocation.PlayerCount, option, ...)
-              end,
-              order = 3,
               inline = true,
+              order = 4,
               args = {
-                Enabled = {
-                  type = "toggle",
-                  name = L.PlayerCount,
-                  desc = L.PlayerCount_Enabled_Desc,
-                  order = 1,
-                },
+                Position_X = createPositionInput(mainFrame, playerCountLocation, "Position_X", "x", 1),
+                Position_Y = createPositionInput(mainFrame, playerCountLocation, "Position_Y", "y", 2),
               },
             },
           },
@@ -1785,8 +1844,8 @@ local function addEnemyAndAllySettings(self, mainFrame)
     )
     for _, sectionName in ipairs(playerCountSettingsSections) do
       local section = bracketOptions.args[sectionName]
-      section.disabled = isBracketDisabled
-      section.args = addBracketDisabledCondition(section.args, isBracketDisabled)
+      section.disabled = sectionName == "MainFrameSettings" and isBracketDisabled or isAppearanceDisabled
+      section.args = addBracketDisabledCondition(section.args, section.disabled)
     end
     settings[BattleGroundEnemies:GetPlayerCountConfigName(playerCountLocation)] = bracketOptions
   end

@@ -26,6 +26,7 @@ dbupgrades.lua
 Database.lua
 Main.lua
 ImportExport.lua
+Themes.lua
 Mainframe.lua
 PlayerButton.lua
 
@@ -48,3 +49,4 @@ Modules\DR.lua
 
 ProfileOptions.lua
 Options.lua
+GearMenu.lua
