@@ -31,10 +31,24 @@ local role = BattleGroundEnemies:NewButtonModule({
   },
 })
 
+local function applyRoleOffset(frame, hasIcon)
+  -- SetPointsOffset affects every anchor. Preserve layouts with separate points.
+  if frame:GetNumPoints() ~= 1 then
+    return
+  end
+  local point = frame.config.Points[1]
+  local scale = frame:GetEffectiveScale()
+  frame:SetPointsOffset((hasIcon and point.OffsetX or 0) / scale, (point.OffsetY or 0) / scale)
+end
+
 function role:AttachToPlayerButton(playerButton)
   playerButton.Role = CreateFrame("Frame", nil, playerButton)
   playerButton.Role.Icon = playerButton.Role:CreateTexture(nil, "OVERLAY")
   playerButton.Role.Icon:SetAllPoints()
+
+  function playerButton.Role:Disable()
+    applyRoleOffset(self, false)
+  end
 
   playerButton.Role.ApplyAllSettings = function(self)
     if not self.config then
@@ -52,7 +66,9 @@ function role:AttachToPlayerButton(playerButton)
     if safeRole and issecretvalue and issecretvalue(safeRole) then
       safeRole = nil
     end
-    if safeRole == "TANK" or safeRole == "HEALER" or safeRole == "DAMAGER" then
+    local hasIcon = safeRole == "TANK" or safeRole == "HEALER" or safeRole == "DAMAGER"
+    applyRoleOffset(self, hasIcon)
+    if hasIcon then
       self.Icon:SetTexture("Interface\\LFGFrame\\UI-LFG-ICON-PORTRAITROLES")
       self.Icon:SetTexCoord(GetTexCoordsForRoleSmallCircle(safeRole))
       -- Restore configured width so the frame reserves its slot.

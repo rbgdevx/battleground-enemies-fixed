@@ -91,7 +91,7 @@ read_globals = {
   "MergeTable", "Mixin", "MultiBarBottomLeft", "MultiBarBottomRight", "MultiBarLeft",
   "MultiBarRight", "NORMAL_FONT_COLOR", "NORMAL_FONT_COLOR_CODE", "NOT_BOUND", "NineSliceUtil",
   "OKAY", "OPTION_TOOLTIP_ACTION_BUTTON_USE_KEY_DOWN", "ObjectiveTrackerFrame",
-  "OpacitySliderFrame", "OverrideActionBar", "PLAYER_COUNT_ALLIANCE", "PLAYER_COUNT_HORDE",
+  "OpacitySliderFrame", "OverrideActionBar", "PLAYER_COUNT_ALLIANCE", "PLAYER_COUNT_HORDE", "PLAYER_FACTION_COLORS",
   "PVPMatchResults", "PVPMatchScoreboard", "PetActionBar", "PixelUtil", "PlaySound",
   "PlaySoundFile", "PossessActionBar", "PowerBarColor", "RAID_CLASS_COLORS", "ROLE",
   "RegionalUniqueNamesEnabled", "ReloadUI", "RequestBattlefieldScoreData", "SELECTED_CHAT_FRAME", "SETTINGS_DEFAULTS",

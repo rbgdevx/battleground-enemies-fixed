@@ -453,6 +453,7 @@ local enemyDefault15man = {
 Data.defaultSettings = {
   profile = {
     Locked = false,
+    ShowQuickMenu = true,
     Debug = false,
     DebugBlizzEvents = false,
     DebugToSV = false,

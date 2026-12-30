@@ -17,6 +17,8 @@ local After = C_Timer.After
 local PowerBarColor = PowerBarColor
 local GetBoundArenaOpponent = BattleGroundEnemies.GetBoundArenaOpponent
 local GetCanonicalUnitName = BattleGroundEnemies.GetCanonicalUnitName
+local MyCreateFontString = BattleGroundEnemies.MyCreateFontString
+local UnitPower = UnitPower
 local UnitPowerPercent = UnitPowerPercent
 local UnitPowerType = UnitPowerType
 local issecretvalue = issecretvalue
@@ -77,7 +79,12 @@ local function applyPresetPower(bar)
   if color then
     setPowerColor(bar, color)
   end
-  bar:SetValue(color and fullByDefault[powerToken] and 1 or 0)
+  if BattleGroundEnemies.states.testmodeActive and bar.config.EnableText then
+    bar:UpdatePower()
+  else
+    bar:SetValue(color and fullByDefault[powerToken] and 1 or 0)
+    bar.fs:SetText("")
+  end
 end
 
 local function updateLivePower(bar, playerButton, unitID, fillOnly)
@@ -106,6 +113,15 @@ local function updateLivePower(bar, playerButton, unitID, fillOnly)
   if type(powerPercent) ~= "nil" then
     -- Pass a possibly secret number directly to the bar.
     bar:SetValue(powerPercent)
+    if bar.config.EnableText then
+      if bar.config.PowerTextType == "value" then
+        bar.fs:SetFormattedText("%d", UnitPower(unitID, powerType))
+      elseif C_Intl then
+        bar.fs:SetText(C_Intl.FormatNumber(powerPercent, Enum.NumberStyle.Percent))
+      else
+        bar.fs:SetText(FormatPercentage(powerPercent, true))
+      end
+    end
   end
 end
 
@@ -119,6 +135,13 @@ local defaultSettings = {
   Enabled = true,
   Parent = "Button",
   Height = 5,
+  EnableText = false,
+  PowerTextType = "perc",
+  Text = {
+    FontSize = 8,
+    JustifyH = "CENTER",
+    JustifyV = "MIDDLE",
+  },
   ActivePoints = 1,
   Points = {
     {
@@ -131,7 +154,32 @@ local defaultSettings = {
 }
 
 local options = function(location)
-  return {}
+  return {
+    EnableText = {
+      type = "toggle",
+      name = L.EnableText,
+      order = 1,
+    },
+    PowerTextType = {
+      type = "select",
+      name = L.PowerTextType,
+      values = { perc = L.PowerPercentage, value = L.PowerValue },
+      order = 2,
+    },
+    TextSettings = {
+      type = "group",
+      name = L.Text,
+      inline = true,
+      order = 3,
+      get = function(option)
+        return Data.GetOption(location.Text, option)
+      end,
+      set = function(option, ...)
+        return Data.SetOption(location.Text, option, ...)
+      end,
+      args = Data.AddTextSettingsWithColor(location.Text),
+    },
+  }
 end
 
 local generalOptions = function(location)
@@ -209,9 +257,20 @@ function power:AttachToPlayerButton(playerButton)
   playerButton.Power.Background:SetAllPoints()
   playerButton.Power.Background:SetTexture("Interface/Buttons/WHITE8X8")
 
+  local fs = MyCreateFontString(playerButton.Power)
+  fs:SetFontObject(GameFontNormal)
+  fs:SetPoint("LEFT")
+  fs:SetPoint("RIGHT")
+  fs:Hide()
+  playerButton.Power.fs = fs
+
   function playerButton.Power:UpdatePower(unitID, fillOnly)
     if BattleGroundEnemies.states.testmodeActive then
-      self:SetValue(PowerBarColor[self.presetPowerToken] and math_random(0, 100) / 100 or 0)
+      local value = PowerBarColor[self.presetPowerToken] and math_random(0, 100) or 0
+      self:SetValue(value / 100)
+      if self.config.EnableText then
+        fs:SetFormattedText(self.config.PowerTextType == "perc" and "%d%%" or "%d", value)
+      end
       return
     end
 
@@ -223,12 +282,15 @@ function power:AttachToPlayerButton(playerButton)
     else
       local powerToken = self.livePowerToken or self.presetPowerToken
       self:SetValue(fullByDefault[powerToken] and 1 or 0)
+      fs:SetText("")
     end
   end
 
   function playerButton.Power:UnitIdUpdate(unitID)
     if unitID then
       self:UpdatePower(unitID)
+    elseif not BattleGroundEnemies.states.testmodeActive then
+      fs:SetText("")
     end
   end
 
@@ -250,8 +312,10 @@ function power:AttachToPlayerButton(playerButton)
   end
 
   function playerButton.Power:ApplyRoleHeight(roleID)
-    if roleID == "HEALER" or not self.config.OnlyShowForHealers then
-      self:SetHeight(self.config.Height or 0.01)
+    local showPower = roleID == "HEALER" or not self.config.OnlyShowForHealers
+    fs:SetShown(showPower and self.config.EnableText)
+    if showPower then
+      self:SetHeight(self.config.Height or defaultSettings.Height)
     else
       self:SetHeight(0.01)
     end
@@ -279,15 +343,22 @@ function power:AttachToPlayerButton(playerButton)
     self.livePowerType, self.livePowerToken = nil, nil
     self.presetPowerToken, self.isHunter = nil, nil
     self:SetValue(0)
+    fs:SetText("")
   end
 
   function playerButton.Power:ApplyAllSettings()
     if not self.config then
       return
     end
-    self:SetHeight(self.config.Height or 0.01)
+    self:SetHeight(self.config.Height or defaultSettings.Height)
     self:SetStatusBarTexture(LSM:Fetch("statusbar", self.config.Texture))
     self.Background:SetVertexColor(unpack(self.config.Background))
+
+    fs:SetShown(self.config.EnableText)
+    if self.config.EnableText then
+      fs:ApplyFontStringSettings(self.config.Text)
+      fs:SetHeight(math.max(self:GetHeight(), self.config.Text.FontSize))
+    end
 
     local preview = BattleGroundEnemies.states.testmodeActive
     local details = playerButton.PlayerDetails

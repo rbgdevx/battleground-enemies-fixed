@@ -594,6 +594,7 @@ local function copySettingsWithoutOverwrite(src, dest)
 
   return dest
 end
+Data.copySettingsWithoutOverwrite = copySettingsWithoutOverwrite
 
 local function copyModuleDefaultsIntoDefaults(location, moduleName, moduleDefaults)
   location.ButtonModules = location.ButtonModules or {}
@@ -4048,6 +4049,7 @@ function BattleGroundEnemies:UPDATE_BATTLEFIELD_SCORE()
   -- Validate the player's match team when scoreboard data arrives. Retail and
   -- Forever check the player's row against known teammates. The legacy scoreboard checks the
   -- player's row with GetBattlefieldArenaFaction().
+  local waitingForTeam = self.AllyFaction == nil and self.cachedInstanceType == "pvp" and not self:IsTestmodeActive()
   if UsesLegacyScoreboard and self.AllyFaction == nil then
     local faction = GetBattlefieldArenaFaction()
     for index = 1, GetNumBattlefieldScores() do
@@ -4137,7 +4139,7 @@ function BattleGroundEnemies:UPDATE_BATTLEFIELD_SCORE()
   local _, _, _, _, numEnemies = GetBattlefieldTeamInfo(self.EnemyFaction)
 
   -- Refresh existing enemies when the count gate below skips their roster rebuild.
-  self:UpdateScoreboardSpecs(true, numEnemies and self._lastEnemyCount == numEnemies)
+  self:UpdateScoreboardSpecs(not waitingForTeam, numEnemies and self._lastEnemyCount == numEnemies)
 
   if numEnemies then
     self.Enemies:SetRealPlayerCount(numEnemies)
@@ -4170,6 +4172,9 @@ function BattleGroundEnemies:UPDATE_BATTLEFIELD_SCORE()
     -- before the `_lastEnemyCount = numEnemies` line), so a later re-enable
     -- rebuilds via the signature gate. The flag is cleared on the enabled path
     -- just below, so a later disable re-tears-down.
+    if waitingForTeam then
+      self:GROUP_ROSTER_UPDATE()
+    end
     if not self.Enemies._disabledTeardownDone then
       self.Enemies:RemoveAllPlayersFromAllSources()
       self._lastEnemyCount = nil
@@ -4247,7 +4252,7 @@ function BattleGroundEnemies:UPDATE_BATTLEFIELD_SCORE()
   end
   local grew = allySpecCount > (self._allySpecCount or 0)
   self._allySpecCount = allySpecCount
-  if grew and self.GROUP_ROSTER_UPDATE then
+  if (waitingForTeam or grew) and self.GROUP_ROSTER_UPDATE then
     self:GROUP_ROSTER_UPDATE()
   end
 
@@ -4309,7 +4314,9 @@ function BattleGroundEnemies:GROUP_ROSTER_UPDATE()
   -- hidden frames). Everything else still runs: HarvestRaidRoster (reads
   -- GetRaidRosterInfo, not buttons), the arena trinket refresh (which also
   -- updates ENEMY cooldowns), and the leader/assist flags below.
+  -- UPDATE_BATTLEFIELD_SCORE rebuilds the roster once the scoreboard confirms our BG team.
   local buildAllies = self.Allies:ShouldBeEnabled()
+    and (instanceType ~= "pvp" or self.AllyFaction ~= nil or self:IsTestmodeActive())
 
   if buildAllies then
     if IsInRaid() then

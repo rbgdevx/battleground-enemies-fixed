@@ -1,6 +1,6 @@
 ## Interface: 120107, 16001, 50504, 20506, 11509
 ## Title: BattleGroundEnemiesFixed
-## Version: 12.1.7.3
+## Version: 12.1.7.4
 ## Author: RBGDEV
 ## Category: RBGDEV
 ## Notes: Credit to BattleGroundEnemies for the original code, author: Bullsei
@@ -26,6 +26,7 @@ dbupgrades.lua
 Database.lua
 Main.lua
 ImportExport.lua
+Themes.lua
 Mainframe.lua
 PlayerButton.lua
 
@@ -48,3 +49,4 @@ Modules\DR.lua
 
 ProfileOptions.lua
 Options.lua
+GearMenu.lua

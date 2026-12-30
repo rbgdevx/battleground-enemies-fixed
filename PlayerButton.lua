@@ -1,5 +1,6 @@
 ---@class Data
 local Data = select(2, ...)
+local GetFramePosition = Data.GetFramePosition
 
 ---@class BattleGroundEnemies
 local BattleGroundEnemies = BattleGroundEnemies
@@ -544,26 +545,30 @@ function BattleGroundEnemies:CreatePlayerButton(mainframe, num)
     -- drag was tracking. It performs no Blizzard API calls, so it is safe
     -- to invoke during combat — that's the entire reason this manual drag
     -- exists (see the dragController comment at the top of this file).
-    local parent = endDrag() or self:GetParent()
-    if not parent then
+    local parent = endDrag()
+    if not parent or not parent.savedPlayerCountConfig then
       return
     end
 
+    local position, anchor = GetFramePosition(parent, parent.savedPlayerCountConfig, true)
     local scale = self:GetEffectiveScale()
 
     local growDownwards = (self.playerCountConfig.BarVerticalGrowdirection == "downwards")
     local growRightwards = (self.playerCountConfig.BarHorizontalGrowdirection == "rightwards")
 
     if growDownwards then
-      self.playerCountConfig.Position_Y = parent:GetTop() * scale
+      position.Position_Y = parent:GetTop() * scale
     else
-      self.playerCountConfig.Position_Y = parent:GetBottom() * scale
+      position.Position_Y = parent:GetBottom() * scale
     end
 
-    if growRightwards then
-      self.playerCountConfig.Position_X = parent:GetLeft() * scale
+    if anchor then
+      -- The theme measures X from the far column. Move that edge by the same distance as the parent.
+      position.Position_X = position.Position_X + (parent:GetLeft() - dragController.startLeft) * scale
+    elseif growRightwards then
+      position.Position_X = parent:GetLeft() * scale
     else
-      self.playerCountConfig.Position_X = parent:GetRight() * scale
+      position.Position_X = parent:GetRight() * scale
     end
     AceConfigRegistry:NotifyChange("BattleGroundEnemiesFixed")
   end
@@ -839,6 +844,14 @@ function BattleGroundEnemies:CreatePlayerButton(mainframe, num)
     local globalModuleConfig = BattleGroundEnemies.db.profile.ButtonModules[moduleName] or {}
 
     Mixin(moduleConfigOnButton, globalModuleConfig, playerSizeModuleConfig)
+    if moduleName == "healthBar" and not moduleConfigOnButton.Enabled then
+      moduleConfigOnButton.Enabled = true
+      moduleConfigOnButton.UseFactionColor = false
+    elseif moduleName == "Power" then
+      moduleConfigOnButton.UseButtonHeightAsWidth = nil
+      moduleConfigOnButton.UseButtonWidthAsWidth = true
+      moduleConfigOnButton.UseButtonHeightAsHeight = nil
+    end
 
     if
       moduleConfigOnButton.Enabled and BattleGroundEnemies:IsModuleEnabledOnThisExpansion(moduleName, self.PlayerType)
