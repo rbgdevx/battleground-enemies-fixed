@@ -849,6 +849,7 @@ function BattleGroundEnemies:CreatePlayerButton(mainframe, num)
       moduleConfigOnButton.UseFactionColor = false
     elseif moduleName == "Power" then
       moduleConfigOnButton.UseButtonHeightAsWidth = nil
+      moduleConfigOnButton.UseButtonWidthAsWidth = true
       moduleConfigOnButton.UseButtonHeightAsHeight = nil
     end
 

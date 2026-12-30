@@ -409,8 +409,8 @@ function Data.AddPositionSetting(location, moduleName, moduleFrame, playerType)
   -- 	width = "full",
   -- 	order = numPoints + 4
   -- }
-  local allowButtonHeight = moduleName ~= "Power"
-  temp.WidthGroup = {
+  local isPower = moduleName == "Power"
+  temp.WidthGroup = not isPower and {
     type = "group",
     name = L.Width,
     order = numPoints + 5,
@@ -419,17 +419,17 @@ function Data.AddPositionSetting(location, moduleName, moduleFrame, playerType)
     end,
     inline = true,
     args = {
-      UseButtonHeightAsWidth = allowButtonHeight and {
+      UseButtonHeightAsWidth = {
         type = "toggle",
         name = L.UseButtonHeight,
         order = 1,
-      } or nil,
+      },
       UseButtonWidthAsWidth = {
         type = "toggle",
         name = L.UseButtonWidth,
         order = 1.5,
         hidden = function()
-          return allowButtonHeight and location.UseButtonHeightAsWidth
+          return location.UseButtonHeightAsWidth
         end,
       },
       Width = {
@@ -439,7 +439,7 @@ function Data.AddPositionSetting(location, moduleName, moduleFrame, playerType)
         max = 600,
         step = 1,
         hidden = function()
-          local hidden = location.UseButtonWidthAsWidth or (allowButtonHeight and location.UseButtonHeightAsWidth)
+          local hidden = location.UseButtonWidthAsWidth or location.UseButtonHeightAsWidth
           if hidden then
             BattleGroundEnemies:NotifyChange()
             return true
@@ -448,7 +448,7 @@ function Data.AddPositionSetting(location, moduleName, moduleFrame, playerType)
         order = 2,
       },
     },
-  }
+  } or nil
   temp.HeightGroup = {
     type = "group",
     name = L.Height,
@@ -458,7 +458,7 @@ function Data.AddPositionSetting(location, moduleName, moduleFrame, playerType)
     end,
     inline = true,
     args = {
-      UseButtonHeightAsHeight = allowButtonHeight and {
+      UseButtonHeightAsHeight = not isPower and {
         type = "toggle",
         name = L.UseButtonHeight,
         order = 1,
@@ -470,7 +470,7 @@ function Data.AddPositionSetting(location, moduleName, moduleFrame, playerType)
         max = 100,
         step = 1,
         hidden = function()
-          local hidden = allowButtonHeight and location.UseButtonHeightAsHeight
+          local hidden = not isPower and location.UseButtonHeightAsHeight
           if hidden then
             location.Height = false
             BattleGroundEnemies:NotifyChange()
