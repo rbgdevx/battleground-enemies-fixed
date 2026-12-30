@@ -2000,7 +2000,13 @@ function BattleGroundEnemies:SetupOptions()
             type = "toggle",
             name = L.Locked,
             desc = L.Locked_Desc,
+            width = 0.5,
             order = 1,
+          },
+          ShowQuickMenu = {
+            type = "toggle",
+            name = L.ShowQuickMenu,
+            order = 2,
           },
           miscellaneous = {
             type = "group",

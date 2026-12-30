@@ -1186,7 +1186,7 @@ local function CreateMainFrame(playerType)
     self.PlayerCount:SetPoint("BOTTOMRIGHT", self, "TOPRIGHT", math.max(0, offsetX), 0)
 
     self.SettingsDropdown:UpdatePosition(offsetX, maxColumnHeight, growDownwards)
-    self.SettingsDropdown:SetShown(playerCount > 0)
+    self.SettingsDropdown:SetShown(playerCount > 0 and BattleGroundEnemies.db.profile.ShowQuickMenu)
 
     if playerCount > 0 then
       self:SetSize(barWidth, maxColumnHeight)

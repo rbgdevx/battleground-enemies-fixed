@@ -107,8 +107,7 @@ local function addChoices(menu, group, key, option)
   end
 end
 
-local function addSize(root, group, buttons)
-  local size = root:CreateButton(L.Size)
+local function addButtonSize(size, group, buttons)
   addSlider(size, group, "BarWidth", buttons.BarWidth, L.ButtonWidth)
   addSlider(size, group, "BarHeight", buttons.BarHeight, L.ButtonHeight)
 end
@@ -131,17 +130,18 @@ local function setupGearMenu(gear, root)
   local group = BattleGroundEnemies.options.args[side].args[BattleGroundEnemies:GetPlayerCountConfigName(config)]
   local main = group.args.MainFrameSettings.args
 
+  addPlayerCount(root, main.PlayerCount)
   if main.ThemeRow then
     addThemes(root, frame, config, main.ThemeRow.args.Theme)
   end
-  addPlayerCount(root, main.PlayerCount)
-  addSlider(root, group, "Framescale", main.Framescale)
+  local size = root:CreateButton(L.Size)
+  addSlider(size, group, "Framescale", main.Framescale)
   if group.args.ButtonSettings.disabled() then
     return
   end
 
   local buttons = group.args.ButtonSettings.args
-  addSize(root, group, buttons)
+  addButtonSize(size, group, buttons)
   addChoices(root, group, "BarColumns", buttons.BarColumns)
   addChoices(root, group, "BarVerticalGrowdirection", buttons.BarVerticalGrowdirection)
   if not buttons.BarHorizontalGrowdirection.hidden() then
