@@ -1960,13 +1960,9 @@ function BattleGroundEnemies:SetupOptions()
             max = 40,
             step = 1,
             get = function()
-              --print("get", self.Testmode.PlayerCountTestmode)
-              --return 6
               return self.Testmode.PlayerCountTestmode
             end,
             set = function(option, value)
-              --print("set value", value)
-              --print("set", self.Testmode.PlayerCountTestmode)
               self:TestModePlayerCountChanged(value)
             end,
             order = 1,
@@ -1992,39 +1988,6 @@ function BattleGroundEnemies:SetupOptions()
             func = self.ToggleTestmodeOnUpdate,
             order = 3,
           },
-          -- Testmode_MapId = {
-          -- 	type = "select",
-          -- 	name = "select testmode map",
-          -- 	width = "full",
-          -- 	get = function() return self.states.test.currentMapId end,
-          -- 	set = function(option, value)
-          -- 		--value is the mapId
-          -- 		self.states.test.currentMapId = value
-
-          -- 	end,
-          -- 	order = 5,
-          -- 	values = function()
-          -- 		local buffs = Data.BattlegroundspezificBuffs
-          -- 		local debuffs = Data.BattlegroundspezificDebuffs
-          -- 		local commonMapIds = {}
-          -- 		for mapId in pairs(buffs) do
-          -- 			if debuffs[mapId] then
-          -- 				table.insert(commonMapIds, mapId)
-          -- 			end
-          -- 		end
-          -- 		local allCommonWithData = {}
-          -- 		for i, mapId in pairs(commonMapIds) do
-          -- 			local data = C_Map.GetMapInfo(mapId)
-          -- 			if data then table.insert(allCommonWithData, {mapId = mapId, data = data}) end
-          -- 		end
-          -- 		local allMapNames = {}
-          -- 		for _, mapData in pairs(allCommonWithData) do
-          -- 			allMapNames[mapData.mapId] = mapData.data.name
-          -- 		end
-
-          -- 		return allMapNames
-          -- 	end
-          -- },
         },
       },
       GeneralSettings = {
@@ -2352,81 +2315,6 @@ function BattleGroundEnemies:SetupOptions()
         order = 5,
         args = addEnemyAndAllySettings(self, self.Allies),
       },
-
-      -- DebugOptions = {
-      --   type = "group",
-      --   name = "Debug",
-      --   childGroups = "tab",
-      --   order = 8,
-      --   hidden = not self.db.profile.Debug,
-      --   args = {
-      --     Debug = {
-      --       type = "toggle",
-      --       name = "Enable Debug",
-      --       order = 1,
-      --     },
-      --     DebugBlizzEvents = {
-      --       type = "toggle",
-      --       name = "Debug Blizz Events",
-      --       order = 2,
-      --     },
-      --     SvDebugging = {
-      --       type = "group",
-      --       name = "Saved Variables",
-      --       order = 4,
-      --       inline = true,
-      --       args = {
-      --         DebugToSV = {
-      --           type = "toggle",
-      --           name = "Debug to Saved Variables",
-      --           order = 1,
-      --         },
-      --         DebugToSV_ResetOnPlayerLogin = {
-      --           type = "toggle",
-      --           name = "Reset SV log on player login",
-      --           order = 2,
-      --         },
-      --         ResetSVLog = {
-      --           type = "execute",
-      --           name = "Reset Saved variables log",
-      --           func = function()
-      --             self.db.profile.log = {}
-      --           end,
-      --           order = 3,
-      --         },
-      --       },
-      --     },
-      --     -- ChatDebugging = {
-      --     --   type = "group",
-      --     --   name = "Chat",
-      --     --   inline = true,
-      --     --   order = 5,
-      --     --   args = {
-      --     --     DebugToChat_AddTimestamp = {
-      --     --       type = "toggle",
-      --     --       name = "Add timestamp to chat",
-      --     --       order = 1,
-      --     --     },
-      --     --     DebugToChat = {
-      --     --       type = "toggle",
-      --     --       name = "Debug to Chat",
-      --     --       order = 2,
-      --     --     },
-      --     --     ShowDebugChatFrame = {
-      --     --       type = "execute",
-      --     --       name = "Show debug chat frame",
-      --     --       func = function()
-      --     --         if not self.DebugFrame then
-      --     --           self:GetDebugFrame()
-      --     --         end
-      --     --         self.DebugFrame:Show()
-      --     --       end,
-      --     --       order = 3,
-      --     --     },
-      --     --   },
-      --     -- },
-      --   },
-      -- },
     },
   }
 
