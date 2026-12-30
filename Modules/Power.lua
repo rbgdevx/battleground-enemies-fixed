@@ -315,7 +315,7 @@ function power:AttachToPlayerButton(playerButton)
     local showPower = roleID == "HEALER" or not self.config.OnlyShowForHealers
     fs:SetShown(showPower and self.config.EnableText)
     if showPower then
-      self:SetHeight(self.config.Height or 0.01)
+      self:SetHeight(self.config.Height or defaultSettings.Height)
     else
       self:SetHeight(0.01)
     end
@@ -350,14 +350,14 @@ function power:AttachToPlayerButton(playerButton)
     if not self.config then
       return
     end
-    self:SetHeight(self.config.Height or 0.01)
+    self:SetHeight(self.config.Height or defaultSettings.Height)
     self:SetStatusBarTexture(LSM:Fetch("statusbar", self.config.Texture))
     self.Background:SetVertexColor(unpack(self.config.Background))
 
     fs:SetShown(self.config.EnableText)
     if self.config.EnableText then
       fs:ApplyFontStringSettings(self.config.Text)
-      fs:SetHeight(math.max(self.config.Height, self.config.Text.FontSize))
+      fs:SetHeight(math.max(self:GetHeight(), self.config.Text.FontSize))
     end
 
     local preview = BattleGroundEnemies.states.testmodeActive

@@ -1137,8 +1137,6 @@ local function CreateMainFrame(playerType)
     local row = 1
     local columnHeight = 0
     local maxColumnHeight = 0
-    local firstButtonHeight
-    local hasVariableHeights = false
 
     for i = 1, playerCount do
       local playerButton = orderedPlayers[i]
@@ -1160,8 +1158,6 @@ local function CreateMainFrame(playerType)
         end
         playerButton.position = i
         local buttonHeight = playerButton:GetHeight()
-        firstButtonHeight = firstButtonHeight or buttonHeight
-        hasVariableHeights = hasVariableHeights or buttonHeight ~= firstButtonHeight
         maxColumnHeight = math.max(maxColumnHeight, columnHeight + buttonHeight)
 
         if row < rowsPerColumn then
@@ -1193,24 +1189,7 @@ local function CreateMainFrame(playerType)
     self.SettingsDropdown:SetShown(playerCount > 0)
 
     if playerCount > 0 then
-      if hasVariableHeights then
-        self:SetSize(barWidth, maxColumnHeight)
-        return
-      end
-      local lastButton = orderedPlayers[playerCount]
-      local firstButton = orderedPlayers[1]
-
-      local topButton
-      local bottomButton
-
-      if growDownwards then
-        topButton = firstButton
-        bottomButton = lastButton
-      else
-        topButton = lastButton
-        bottomButton = firstButton
-      end
-      self:SetSize(barWidth, topButton:GetTop() - bottomButton:GetBottom())
+      self:SetSize(barWidth, maxColumnHeight)
     end
   end
 

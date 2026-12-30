@@ -847,6 +847,9 @@ function BattleGroundEnemies:CreatePlayerButton(mainframe, num)
     if moduleName == "healthBar" and not moduleConfigOnButton.Enabled then
       moduleConfigOnButton.Enabled = true
       moduleConfigOnButton.UseFactionColor = false
+    elseif moduleName == "Power" then
+      moduleConfigOnButton.UseButtonHeightAsWidth = nil
+      moduleConfigOnButton.UseButtonHeightAsHeight = nil
     end
 
     if

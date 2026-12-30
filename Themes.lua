@@ -847,5 +847,5 @@ function Data.GetThemeSettings(playerType, side, config)
   copySettingsWithoutOverwrite(theme.settings, settings)
   copySettingsWithoutOverwrite(shared, settings)
 
-  return setmetatable(settings, { __index = config, __newindex = config })
+  return setmetatable(settings, { __index = config })
 end

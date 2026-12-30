@@ -409,6 +409,7 @@ function Data.AddPositionSetting(location, moduleName, moduleFrame, playerType)
   -- 	width = "full",
   -- 	order = numPoints + 4
   -- }
+  local allowButtonHeight = moduleName ~= "Power"
   temp.WidthGroup = {
     type = "group",
     name = L.Width,
@@ -418,17 +419,17 @@ function Data.AddPositionSetting(location, moduleName, moduleFrame, playerType)
     end,
     inline = true,
     args = {
-      UseButtonHeightAsWidth = {
+      UseButtonHeightAsWidth = allowButtonHeight and {
         type = "toggle",
         name = L.UseButtonHeight,
         order = 1,
-      },
+      } or nil,
       UseButtonWidthAsWidth = {
         type = "toggle",
         name = L.UseButtonWidth,
         order = 1.5,
         hidden = function()
-          return location.UseButtonHeightAsWidth
+          return allowButtonHeight and location.UseButtonHeightAsWidth
         end,
       },
       Width = {
@@ -438,7 +439,7 @@ function Data.AddPositionSetting(location, moduleName, moduleFrame, playerType)
         max = 600,
         step = 1,
         hidden = function()
-          local hidden = location.UseButtonHeightAsWidth or location.UseButtonWidthAsWidth
+          local hidden = location.UseButtonWidthAsWidth or (allowButtonHeight and location.UseButtonHeightAsWidth)
           if hidden then
             BattleGroundEnemies:NotifyChange()
             return true
@@ -457,11 +458,11 @@ function Data.AddPositionSetting(location, moduleName, moduleFrame, playerType)
     end,
     inline = true,
     args = {
-      UseButtonHeightAsHeight = {
+      UseButtonHeightAsHeight = allowButtonHeight and {
         type = "toggle",
         name = L.UseButtonHeight,
         order = 1,
-      },
+      } or nil,
       Height = {
         type = "range",
         name = L.Height,
@@ -469,7 +470,7 @@ function Data.AddPositionSetting(location, moduleName, moduleFrame, playerType)
         max = 100,
         step = 1,
         hidden = function()
-          local hidden = location.UseButtonHeightAsHeight
+          local hidden = allowButtonHeight and location.UseButtonHeightAsHeight
           if hidden then
             location.Height = false
             BattleGroundEnemies:NotifyChange()
