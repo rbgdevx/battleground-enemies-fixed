@@ -66,11 +66,11 @@ end
 local symbolicTargetIndicator = BattleGroundEnemies:NewButtonModule({
   moduleName = "TargetIndicatorSymbolic",
   localizedModuleName = L.TargetIndicatorSymbolic,
+  flags = { HasDynamicWidth = true },
   defaultSettings = defaultSettings,
   options = options,
   events = {
     "UpdateTargetIndicators",
-    "PlayerButtonSizeChanged",
     "OnTestmodeEnabled",
     "OnTestmodeDisabled",
     "OnTestmodeTick",
@@ -83,33 +83,35 @@ function symbolicTargetIndicator:AttachToPlayerButton(playerButton)
   playerButton.TargetIndicatorSymbolic =
     CreateFrame("frame", nil, playerButton, BackdropTemplateMixin and "BackdropTemplate")
   playerButton.TargetIndicatorSymbolic:SetFrameStrata("TOOLTIP")
-  playerButton.TargetIndicatorSymbolic:SetSize(playerButton:GetWidth() > 0 and playerButton:GetWidth() or 200, 20)
+  playerButton.TargetIndicatorSymbolic:SetSize(0.01, 20)
   playerButton.TargetIndicatorSymbolic.Symbols = {}
 
-  function playerButton.TargetIndicatorSymbolic:PlayerButtonSizeChanged(width, height)
-    self:SetWidth(width)
-  end
-
-  playerButton.TargetIndicatorSymbolic.SetSizeAndPosition = function(self, index)
+  playerButton.TargetIndicatorSymbolic.SetSizeAndPosition = function(self, count)
     local config = self.config
-    local symbol = self.Symbols[index]
-    if not symbol then
+    if not (config and config.IconWidth and config.IconHeight) then
       return
     end
-    if not (config.IconWidth and config.IconHeight) then
+    if count == 0 then
+      self:SetWidth(0.01)
       return
-    end
-    local offset
-    if config.HorizontalGrowDirection == "leftwards" then
-      offset = 1 - index
-    elseif config.HorizontalGrowDirection == "rightwards" then
-      offset = index - 1
-    else
-      offset = math.floor(index / 2) * (index % 2 == 0 and -1 or 1)
     end
 
-    symbol:SetSize(config.IconWidth, config.IconHeight)
-    symbol:SetPoint("TOP", offset * config.IconSpacing, 0)
+    -- IconSpacing is the distance between neighboring square centers.
+    self:SetWidth(config.IconWidth + (count - 1) * config.IconSpacing)
+    for index = 1, count do
+      local column
+      if config.HorizontalGrowDirection == "leftwards" then
+        column = count - index
+      elseif config.HorizontalGrowDirection == "rightwards" then
+        column = index - 1
+      else
+        column = math.floor(count / 2) + math.floor(index / 2) * (index % 2 == 0 and -1 or 1)
+      end
+
+      local symbol = self.Symbols[index]
+      symbol:SetSize(config.IconWidth, config.IconHeight)
+      symbol:SetPoint("TOPLEFT", column * config.IconSpacing, 0)
+    end
   end
 
   -- Render exactly #colorList class-colored symbols (creating/reusing frames),
@@ -130,8 +132,6 @@ function symbolicTargetIndicator:AttachToPlayerButton(playerButton)
         indicator:SetBackdropBorderColor(0, 0, 0, 1)
         indicator:SetFrameStrata("TOOLTIP")
         self.Symbols[i] = indicator
-
-        self:SetSizeAndPosition(i)
       end
       indicator:SetBackdropColor(classColor.r, classColor.g, classColor.b)
       indicator:Show()
@@ -139,6 +139,7 @@ function symbolicTargetIndicator:AttachToPlayerButton(playerButton)
       i = i + 1
     end
 
+    self:SetSizeAndPosition(i - 1)
     while self.Symbols[i] do --hide no longer used ones
       self.Symbols[i]:Hide()
       i = i + 1
@@ -198,15 +199,11 @@ function symbolicTargetIndicator:AttachToPlayerButton(playerButton)
   end
 
   playerButton.TargetIndicatorSymbolic.ApplyAllSettings = function(self)
-    if not self.config then
-      return
+    local count = #self.Symbols
+    while count > 0 and not self.Symbols[count]:IsShown() do
+      count = count - 1
     end
-    if not (self.config.Width or self.config.UseButtonWidthAsWidth or self.config.UseButtonHeightAsWidth) then
-      self:SetWidth(playerButton:GetWidth())
-    end
-    for i = 1, #self.Symbols do
-      self:SetSizeAndPosition(i)
-    end
+    self:SetSizeAndPosition(count)
   end
   return playerButton.TargetIndicatorSymbolic
 end

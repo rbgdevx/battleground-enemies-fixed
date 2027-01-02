@@ -1161,7 +1161,7 @@ function BattleGroundEnemies:CreatePlayerButton(mainframe, num)
 
         if not moduleFrameOnButton.Enabled and moduleFrame.flags.SetZeroWidthWhenDisabled then
           moduleFrameOnButton:SetWidth(0.01)
-        else
+        elseif not moduleFrame.flags.HasDynamicWidth then
           if config.UseButtonHeightAsWidth then
             moduleFrameOnButton:SetWidth(self:GetHeight())
           elseif config.UseButtonWidthAsWidth then

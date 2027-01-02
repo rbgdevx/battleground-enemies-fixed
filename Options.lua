@@ -243,7 +243,7 @@ function BattleGroundEnemies:ModuleFrameNeedsWidth(moduleFrame, config)
   end
   local flags = moduleFrame.flags
 
-  if flags.HasDynamicSize then
+  if flags.HasDynamicSize or flags.HasDynamicWidth then
     return false
   end
 
