@@ -5,6 +5,7 @@ local BattleGroundEnemies = BattleGroundEnemies
 local L = Data.L
 
 local CreateFrame = CreateFrame
+local horizontalDirections = Mixin({ center = L.CENTER }, Data.HorizontalDirections)
 
 local defaultSettings = {
   Enabled = true,
@@ -12,6 +13,7 @@ local defaultSettings = {
   IconWidth = 8,
   IconHeight = 10,
   IconSpacing = 10,
+  HorizontalGrowDirection = "center",
   ActivePoints = 1,
   Points = {
     {
@@ -52,6 +54,12 @@ local options = function(location)
       width = "normal",
       order = 3,
     },
+    HorizontalGrowDirection = {
+      type = "select",
+      name = L.HorizontalGrowdirection,
+      values = horizontalDirections,
+      order = 4,
+    },
   }
 end
 
@@ -91,8 +99,17 @@ function symbolicTargetIndicator:AttachToPlayerButton(playerButton)
     if not (config.IconWidth and config.IconHeight) then
       return
     end
+    local offset
+    if config.HorizontalGrowDirection == "leftwards" then
+      offset = 1 - index
+    elseif config.HorizontalGrowDirection == "rightwards" then
+      offset = index - 1
+    else
+      offset = math.floor(index / 2) * (index % 2 == 0 and -1 or 1)
+    end
+
     symbol:SetSize(config.IconWidth, config.IconHeight)
-    symbol:SetPoint("TOP", math.floor(index / 2) * (index % 2 == 0 and -config.IconSpacing or config.IconSpacing), 0) --1: 0, 0 2: -10, 0 3: 10, 0 4: -20, 0 > i = even > left, uneven > right
+    symbol:SetPoint("TOP", offset * config.IconSpacing, 0)
   end
 
   -- Render exactly #colorList class-colored symbols (creating/reusing frames),
@@ -183,6 +200,9 @@ function symbolicTargetIndicator:AttachToPlayerButton(playerButton)
   playerButton.TargetIndicatorSymbolic.ApplyAllSettings = function(self)
     if not self.config then
       return
+    end
+    if not (self.config.Width or self.config.UseButtonWidthAsWidth or self.config.UseButtonHeightAsWidth) then
+      self:SetWidth(playerButton:GetWidth())
     end
     for i = 1, #self.Symbols do
       self:SetSizeAndPosition(i)
