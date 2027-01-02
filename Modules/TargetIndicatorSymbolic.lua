@@ -85,6 +85,7 @@ function symbolicTargetIndicator:AttachToPlayerButton(playerButton)
   playerButton.TargetIndicatorSymbolic:SetFrameStrata("TOOLTIP")
   playerButton.TargetIndicatorSymbolic:SetSize(0.01, 20)
   playerButton.TargetIndicatorSymbolic.Symbols = {}
+  playerButton.TargetIndicatorSymbolic.visibleCount = 0
 
   playerButton.TargetIndicatorSymbolic.SetSizeAndPosition = function(self, count)
     local config = self.config
@@ -139,10 +140,13 @@ function symbolicTargetIndicator:AttachToPlayerButton(playerButton)
       i = i + 1
     end
 
-    self:SetSizeAndPosition(i - 1)
-    while self.Symbols[i] do --hide no longer used ones
-      self.Symbols[i]:Hide()
-      i = i + 1
+    local count = i - 1
+    if count ~= self.visibleCount then
+      self:SetSizeAndPosition(count)
+      for index = i, self.visibleCount do
+        self.Symbols[index]:Hide()
+      end
+      self.visibleCount = count
     end
   end
 
@@ -199,11 +203,7 @@ function symbolicTargetIndicator:AttachToPlayerButton(playerButton)
   end
 
   playerButton.TargetIndicatorSymbolic.ApplyAllSettings = function(self)
-    local count = #self.Symbols
-    while count > 0 and not self.Symbols[count]:IsShown() do
-      count = count - 1
-    end
-    self:SetSizeAndPosition(count)
+    self:SetSizeAndPosition(self.visibleCount)
   end
   return playerButton.TargetIndicatorSymbolic
 end
