@@ -314,7 +314,10 @@ Data.Themes = {
       ButtonModules = {
         healthBar = { Texture = "Blizzard Raid Bar" },
         healthBarText = { Enabled = false },
-        Name = { Text = { JustifyH = "CENTER" }, UseButtonWidthAsWidth = false, Width = 180 },
+        Name = {
+          Points = { { Point = "CENTER", RelativeFrame = "healthBar", RelativePoint = "CENTER", OffsetX = 0 } },
+          Text = { JustifyH = "CENTER" },
+        },
         ObjectiveAndRespawn = { Points = { { OffsetX = 1 } }, Height = false },
         RaidTargetIcon = {
           Points = { { Point = "RIGHT", RelativePoint = "RIGHT", OffsetX = -4 } },
@@ -358,7 +361,6 @@ Data.Themes = {
               Container = { IconSize = 22, UseButtonHeightAsSize = false },
               Cooldown = { FontSize = 12, ShowDRCount = false },
             },
-            Name = { Width = 200 },
             SpecClassPriority = {
               Height = 32,
               UseButtonHeightAsHeight = false,
