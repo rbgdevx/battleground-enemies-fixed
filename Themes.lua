@@ -196,6 +196,7 @@ local shared = {
       Parent = "healthBar",
       ActivePoints = 1,
       Points = { { Point = "TOP", RelativeFrame = "healthBar", RelativePoint = "TOP" } },
+      HorizontalGrowDirection = "center",
       IconHeight = 8,
       IconSpacing = 10,
       IconWidth = 8,
@@ -314,7 +315,10 @@ Data.Themes = {
       ButtonModules = {
         healthBar = { Texture = "Blizzard Raid Bar" },
         healthBarText = { Enabled = false },
-        Name = { Text = { JustifyH = "CENTER" }, UseButtonWidthAsWidth = false, Width = 180 },
+        Name = {
+          Points = { { Point = "CENTER", RelativeFrame = "healthBar", RelativePoint = "CENTER", OffsetX = 0 } },
+          Text = { JustifyH = "CENTER" },
+        },
         ObjectiveAndRespawn = { Points = { { OffsetX = 1 } }, Height = false },
         RaidTargetIcon = {
           Points = { { Point = "RIGHT", RelativePoint = "RIGHT", OffsetX = -4 } },
@@ -325,11 +329,10 @@ Data.Themes = {
         SpecClassPriority = { Points = { { OffsetX = -1 } } },
         SpecName = { Points = { { OffsetY = -6 } }, Text = { JustifyH = "CENTER" } },
         TargetIndicatorSymbolic = {
-          Points = { { OffsetY = 0 } },
+          Points = { { Point = "TOPRIGHT", RelativePoint = "TOPRIGHT", OffsetX = -2, OffsetY = 0 } },
+          HorizontalGrowDirection = "leftwards",
           Height = false,
           UseButtonHeightAsHeight = true,
-          UseButtonWidthAsWidth = true,
-          Width = 50,
         },
       },
     },
@@ -358,14 +361,12 @@ Data.Themes = {
               Container = { IconSize = 22, UseButtonHeightAsSize = false },
               Cooldown = { FontSize = 12, ShowDRCount = false },
             },
-            Name = { Width = 200 },
             SpecClassPriority = {
               Height = 32,
               UseButtonHeightAsHeight = false,
               UseButtonHeightAsWidth = false,
               Width = 32,
             },
-            TargetIndicatorSymbolic = { Points = { { OffsetX = 50 } } },
             Trinket = { Points = { { RelativeFrame = "Button" } }, Height = false },
           },
         },
@@ -402,7 +403,6 @@ Data.Themes = {
           ButtonModules = {
             ObjectiveAndRespawn = { Enabled = true },
             SpecClassPriority = { Height = false },
-            TargetIndicatorSymbolic = { Points = { { OffsetX = 40 } } },
           },
         },
         Enemies = { BarHorizontalGrowdirection = "leftwards" },
@@ -418,7 +418,6 @@ Data.Themes = {
           ButtonModules = {
             SpecClassPriority = { Enabled = false, Height = false },
             SpecName = { Points = { { OffsetY = -4 } } },
-            TargetIndicatorSymbolic = { Points = { { OffsetX = 30 } } },
           },
         },
         Enemies = { BarHorizontalGrowdirection = "leftwards" },
@@ -457,8 +456,8 @@ Data.Themes = {
           Text = { FontSize = 9 },
         },
         TargetIndicatorSymbolic = {
-          Points = { { Point = "TOPLEFT", RelativePoint = "TOPLEFT", OffsetX = 15 } },
-          IconHeight = 10,
+          Points = { { Point = "TOPRIGHT", RelativePoint = "TOPRIGHT", OffsetX = -2, OffsetY = 0 } },
+          HorizontalGrowDirection = "leftwards",
         },
       },
     },
@@ -568,7 +567,6 @@ Data.Themes = {
         Role = { Parent = "Button", Points = { { OffsetX = 5 } } },
         SpecName = { Enabled = false },
         TargetIndicatorSymbolic = {
-          Parent = "Button",
           Points = { { OffsetX = 0, OffsetY = 0 } },
           IconHeight = 6,
           IconSpacing = 8,
@@ -678,7 +676,11 @@ Data.Themes = {
         RaidTargetIcon = { Points = { { OffsetX = 0 } }, Height = 18, Width = 18 },
         Role = { Parent = "Button", Points = { { Point = "TOPLEFT", RelativePoint = "TOPLEFT", OffsetX = 5 } } },
         SpecName = { Enabled = false },
-        TargetIndicatorSymbolic = { Parent = "Button", Points = { { OffsetY = 2 } } },
+        TargetIndicatorSymbolic = {
+          Parent = "Button",
+          Points = { { Point = "TOPRIGHT", RelativePoint = "TOPRIGHT", OffsetX = -2, OffsetY = 2 } },
+          HorizontalGrowDirection = "leftwards",
+        },
       },
     },
     sizes = {
@@ -715,7 +717,6 @@ Data.Themes = {
               UseButtonHeightAsWidth = false,
               Width = 25,
             },
-            TargetIndicatorSymbolic = { Points = { { OffsetX = 50 } } },
             Trinket = { Points = { { RelativeFrame = "Button" } }, Height = false },
           },
         },
@@ -755,7 +756,6 @@ Data.Themes = {
             ObjectiveAndRespawn = { Enabled = true, Points = { { OffsetX = 1 } } },
             Role = { Points = { { OffsetY = 3 } } },
             SpecClassPriority = { Enabled = false, Height = false },
-            TargetIndicatorSymbolic = { Points = { { OffsetX = 35 } } },
           },
         },
         Enemies = { BarHorizontalGrowdirection = "leftwards" },
@@ -772,7 +772,7 @@ Data.Themes = {
           ButtonModules = {
             Role = { Points = { { OffsetX = 4, OffsetY = 2 } } },
             SpecClassPriority = { Enabled = false, Height = false },
-            TargetIndicatorSymbolic = { Points = { { OffsetX = 25, OffsetY = 1 } } },
+            TargetIndicatorSymbolic = { Points = { { OffsetY = 1 } } },
           },
         },
         Enemies = { BarHorizontalGrowdirection = "leftwards" },

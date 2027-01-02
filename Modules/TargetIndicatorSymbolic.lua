@@ -5,6 +5,7 @@ local BattleGroundEnemies = BattleGroundEnemies
 local L = Data.L
 
 local CreateFrame = CreateFrame
+local horizontalDirections = Mixin({ center = L.CENTER }, Data.HorizontalDirections)
 
 local defaultSettings = {
   Enabled = true,
@@ -12,6 +13,7 @@ local defaultSettings = {
   IconWidth = 8,
   IconHeight = 10,
   IconSpacing = 10,
+  HorizontalGrowDirection = "center",
   ActivePoints = 1,
   Points = {
     {
@@ -52,17 +54,23 @@ local options = function(location)
       width = "normal",
       order = 3,
     },
+    HorizontalGrowDirection = {
+      type = "select",
+      name = L.HorizontalGrowdirection,
+      values = horizontalDirections,
+      order = 4,
+    },
   }
 end
 
 local symbolicTargetIndicator = BattleGroundEnemies:NewButtonModule({
   moduleName = "TargetIndicatorSymbolic",
   localizedModuleName = L.TargetIndicatorSymbolic,
+  flags = { HasDynamicWidth = true },
   defaultSettings = defaultSettings,
   options = options,
   events = {
     "UpdateTargetIndicators",
-    "PlayerButtonSizeChanged",
     "OnTestmodeEnabled",
     "OnTestmodeDisabled",
     "OnTestmodeTick",
@@ -75,24 +83,36 @@ function symbolicTargetIndicator:AttachToPlayerButton(playerButton)
   playerButton.TargetIndicatorSymbolic =
     CreateFrame("frame", nil, playerButton, BackdropTemplateMixin and "BackdropTemplate")
   playerButton.TargetIndicatorSymbolic:SetFrameStrata("TOOLTIP")
-  playerButton.TargetIndicatorSymbolic:SetSize(playerButton:GetWidth() > 0 and playerButton:GetWidth() or 200, 20)
+  playerButton.TargetIndicatorSymbolic:SetSize(0.01, 20)
   playerButton.TargetIndicatorSymbolic.Symbols = {}
+  playerButton.TargetIndicatorSymbolic.visibleCount = 0
 
-  function playerButton.TargetIndicatorSymbolic:PlayerButtonSizeChanged(width, height)
-    self:SetWidth(width)
-  end
-
-  playerButton.TargetIndicatorSymbolic.SetSizeAndPosition = function(self, index)
+  playerButton.TargetIndicatorSymbolic.SetSizeAndPosition = function(self, count)
     local config = self.config
-    local symbol = self.Symbols[index]
-    if not symbol then
+    if not (config and config.IconWidth and config.IconHeight) then
       return
     end
-    if not (config.IconWidth and config.IconHeight) then
+    if count == 0 then
+      self:SetWidth(0.01)
       return
     end
-    symbol:SetSize(config.IconWidth, config.IconHeight)
-    symbol:SetPoint("TOP", math.floor(index / 2) * (index % 2 == 0 and -config.IconSpacing or config.IconSpacing), 0) --1: 0, 0 2: -10, 0 3: 10, 0 4: -20, 0 > i = even > left, uneven > right
+
+    -- IconSpacing is the distance between neighboring square centers.
+    self:SetWidth(config.IconWidth + (count - 1) * config.IconSpacing)
+    for index = 1, count do
+      local column
+      if config.HorizontalGrowDirection == "leftwards" then
+        column = count - index
+      elseif config.HorizontalGrowDirection == "rightwards" then
+        column = index - 1
+      else
+        column = math.floor(count / 2) + math.floor(index / 2) * (index % 2 == 0 and -1 or 1)
+      end
+
+      local symbol = self.Symbols[index]
+      symbol:SetSize(config.IconWidth, config.IconHeight)
+      symbol:SetPoint("TOPLEFT", column * config.IconSpacing, 0)
+    end
   end
 
   -- Render exactly #colorList class-colored symbols (creating/reusing frames),
@@ -113,8 +133,6 @@ function symbolicTargetIndicator:AttachToPlayerButton(playerButton)
         indicator:SetBackdropBorderColor(0, 0, 0, 1)
         indicator:SetFrameStrata("TOOLTIP")
         self.Symbols[i] = indicator
-
-        self:SetSizeAndPosition(i)
       end
       indicator:SetBackdropColor(classColor.r, classColor.g, classColor.b)
       indicator:Show()
@@ -122,9 +140,13 @@ function symbolicTargetIndicator:AttachToPlayerButton(playerButton)
       i = i + 1
     end
 
-    while self.Symbols[i] do --hide no longer used ones
-      self.Symbols[i]:Hide()
-      i = i + 1
+    local count = i - 1
+    if count ~= self.visibleCount then
+      self:SetSizeAndPosition(count)
+      for index = i, self.visibleCount do
+        self.Symbols[index]:Hide()
+      end
+      self.visibleCount = count
     end
   end
 
@@ -181,12 +203,7 @@ function symbolicTargetIndicator:AttachToPlayerButton(playerButton)
   end
 
   playerButton.TargetIndicatorSymbolic.ApplyAllSettings = function(self)
-    if not self.config then
-      return
-    end
-    for i = 1, #self.Symbols do
-      self:SetSizeAndPosition(i)
-    end
+    self:SetSizeAndPosition(self.visibleCount)
   end
   return playerButton.TargetIndicatorSymbolic
 end
